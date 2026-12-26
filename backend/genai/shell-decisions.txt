@@ -182,7 +182,6 @@ src/event_sourcing/workflows.py	showScript	script_blob = put_tts_script_file(sig
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	recorded is None	branch	音声の合成の応答が無ければ、保存と公開をせずに制作を止める
 src/event_sourcing/workflows.py	productionHalt	raise ValueError("recorded が取得できませんでした。")	anchor	音声の合成の失敗を例外で伝える。main.py が 500 を返し、Pub/Sub が再配信する
 src/event_sourcing/workflows.py	showAudio	audio_blob = put_tts_audio_file(signature, bs)	anchor	番組音声を GCS に保存する I/O
-src/event_sourcing/workflows.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
 src/llm/agent.py	<module>	os.getenv("CI") == "true"	branch	CI では、外部の計測サービス（weave と Laminar）に接続しない
 src/llm/agent.py	call_agent_with_dataset	"<think>" not in result	branch	考えた跡の無い応答は作り直すという業務の判断の一部。#227 で移す
 src/llm/agent.py	call_agent_with_dataset	"<script>" not in result	branch	台本の無い応答は作り直すという業務の判断の一部。#227 で移す

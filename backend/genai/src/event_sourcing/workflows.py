@@ -1,26 +1,3 @@
-# Public workflow and Internal workflow with context
-# 実装するworkflowはビジネスプロセスのこと
-#
-# * RSS -> GCS
-# * GCS -> GCS
-# * GCS -> LLM
-# * GCS -> Firestore
-# * Firestore -> GCS
-# * Firestore -> LLM
-#
-# GCSのバケット以下のフォルダを定義する:
-# * rss (raw): lastBuildDateと検索キーワードを末尾に含めたファイル (更新される可能性がないので、削除しない)     : /rss/{lastBuildDate}_{keyword}.xml
-# * oai_pmh (raw): 1書籍ごとのデータ (更新されている可能性があるので、古いものから除去して良い)                : /oai_pmh/{book_id}.xml
-# * combined masterdata (edited): rssとoai_pmhを結合して、ラジオ番組作成が可能な形式に変換したファイル      : /combined_masterdata/{lastBuildDate}_{keyword}.json
-# * radio audio data (edited): ラジオ番組の音声データ                                               : /radio_audio_data/{lastBuildDate}_{keyword}.mp3
-# * radio script data (edited): ラジオ番組の音声データに対応するスクリプトデータ                        : /radio_script_data/{lastBuildDate}_{keyword}.json
-#
-# 要件:
-# RSSを取得すれば、combined masterdataを作成できる
-# combined masterdataを取得すれば、ラジオ番組を作成できる(スクリプト段階)
-# ラジオ番組(スクリプト)を作成すれば、音声データを作成できる
-
-
 import io
 import json
 import time
@@ -48,7 +25,6 @@ from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
 from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
-from src.domain.ndl_search import latest_all
 from src.domain.show_production import (
     broadcast_day,
     broadcast_day_bounds,
@@ -330,12 +306,3 @@ def exec_run_agent_and_tts_workflow(
         save_books,
         broadcasted_at=broadcasted_at_jst,
     )
-
-
-if __name__ == "__main__":
-    # RSSを取得してOAI-PMHを取得して、GCSにアップロードする
-    size = 1000
-    url = latest_all(size=size)
-    print(url)
-    jst_date = datetime(2025, 1, 11, 9, 0, 0, tzinfo=JST)
-    exec_fetch_rss_and_oai_pmh_workflow(url, "latest_all", str(size), jst_date)
