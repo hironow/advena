@@ -1,12 +1,14 @@
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from xml.etree.ElementTree import ParseError
 
 import feedparser
 import httpx
 import pytest
 import tenacity
 
-from src.book.feed import fetch_rss, parse_rss
+from src.book.feed import fetch_rss, parse_rss, read_feed
+from src.domain.feed_item import FeedItem
 from src.logger import logger
 
 
@@ -120,3 +122,54 @@ def test_parse_rss_no_date(monkeypatch):
     feed, last_build_date = parse_rss(raw_xml)
     assert last_build_date is None
     assert any("更新日時が取得できませんでした" in msg for msg in warning_messages)
+
+
+LINK = "https://ndlsearch.ndl.go.jp/books/R100000137-I9784046608734"
+RESPONSE = f"""<rss xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/"
+ xmlns:dcterms="http://purl.org/dc/terms/" version="2.0">
+<channel>
+<title>jpro-book books 2026-12-25</title>
+<openSearch:totalResults>872</openSearch:totalResults>
+<item><title>青い鳥 &amp; １</title><link>{LINK}</link>
+<pubDate>Wed, 23 Dec 2026 18:18:00 +0900</pubDate>
+<dc:title>another title</dc:title><dc:date>2026-12-24</dc:date>
+<dcterms:issued>2026-12-25</dcterms:issued></item>
+<item><title>No date</title><link>http://example.com/2</link></item>
+</channel></rss>"""
+
+
+def test_read_feed_gives_the_items_and_the_number_of_hits() -> None:
+    items, hits = read_feed(RESPONSE)
+
+    assert hits == 872
+    assert items == [
+        FeedItem(
+            title="青い鳥 & １",
+            link=LINK,
+            isbn="9784046608734",
+            jp_e_code="",
+            released=date(2026, 12, 25),
+        ),
+        FeedItem(
+            title="No date",
+            link="http://example.com/2",
+            isbn="",
+            jp_e_code="",
+            released=None,
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        ("Too many requests.", ParseError),
+        ("<error><code>429</code></error>", ValueError),
+    ],
+)
+def test_read_feed_refuses_an_answer_that_is_no_search_result(
+    answer: str, error: type[Exception]
+) -> None:
+    with pytest.raises(error):
+        read_feed(answer)
