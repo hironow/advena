@@ -178,7 +178,7 @@ def terms : List (Entry Term Ctx) := [
                 "backend/genai/src/main.py#class DataForLatestAll(BaseModel)"] },
   { id := listener, label := "聴取者", context := .account,
     gloss := "許可されたドメインかメールアドレスの Google アカウントでサインインした人。公開済み番組の一覧を読める",
-    anchors := ["frontend/web/auth.ts#const isAllowedDomain",
+    anchors := ["frontend/web/auth.config.ts#export function isAllowedEmail(",
                 "frontend/web/firestore.rules#function isSignedIn()"] },
   { id := userDoc, label := "利用者文書", context := .account,
     gloss := "users コレクションの 1 文書。サインイン時に firebase_uid で探し、無ければトランザクションの中で status=creating、version 0 で作る。/add_user が created にする。Python 側で読み出すときの移行（版 0 から 1）も creating を created に変える",

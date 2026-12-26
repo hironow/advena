@@ -78,7 +78,7 @@
 | 回収処理 | `recoveryRun` | `backend/genai/src/domain/show_production.py` | `RECOVERY_AGE = timedelta(hours=3)` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `過去日の指定をしたいときは datetime で作成時に指定する` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/main.py` | `class DataForLatestAll(BaseModel)` |
-| 聴取者 | `listener` | `frontend/web/auth.ts` | `const isAllowedDomain` |
+| 聴取者 | `listener` | `frontend/web/auth.config.ts` | `export function isAllowedEmail(` |
 | 聴取者 | `listener` | `frontend/web/firestore.rules` | `function isSignedIn()` |
 | 利用者文書 | `userDoc` | `frontend/web/lib/firestore/admin-db.ts` | `export const addUserAdmin` |
 | 利用者文書 | `userDoc` | `backend/genai/src/main.py` | `async def add_user(request: Request):` |
