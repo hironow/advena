@@ -1,0 +1,3 @@
+# mutation-sweep の一覧。1 行が、どのテストでも捕まえられない変異 1 つ:
+# file<TAB>declaration<TAB>expression<TAB>flip<TAB>reason
+# 変えても戻り値が同じになる変異だけを、その理由と一緒に書く。

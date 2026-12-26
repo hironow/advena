@@ -57,12 +57,19 @@ core-shell-gate:
       -allow-import collections.abc -allow-import datetime -allow-import pydantic \
       -allow-import re -allow-import urllib.parse -allow-import zoneinfo \
       -glossary-anchors "$anchors" -decisions shell-decisions.txt
+    # The frontend: only who may sign in. The tool follows a relative import, not an `@/` one.
+    cd ../../frontend/web
+    go run github.com/hironow/skills/core-shell-gate/assets/core-shell-gate@{{skills_commit}} \
+      -lang ts -module . -core lib/domain -shell auth.ts -decisions shell-decisions.txt
 
-# A test in tests/domain notices each flipped decision of src/domain; mutation-survivors.txt says why the rest cannot be noticed.
+# A test in tests/domain notices each flipped decision of the core (src/domain, and lib/domain of the frontend); mutation-survivors.txt says why the rest cannot be noticed.
 mutation-sweep:
     cd backend/genai && CI=true GOOGLE_CLOUD_PROJECT=test-project \
       go run github.com/hironow/skills/mutation-sweep/assets/mutation-sweep@{{skills_commit}} \
       -lang python -uv "$(command -v uv)" -module . -package src/domain -tests tests/domain \
+      -survivors mutation-survivors.txt -workers "$(( ({{num_cpus()}} + 1) / 2 ))"
+    cd frontend/web && go run github.com/hironow/skills/mutation-sweep/assets/mutation-sweep@{{skills_commit}} \
+      -lang ts -bun "$(command -v bun)" -module . -package ./lib/domain -tests ./tests/domain \
       -survivors mutation-survivors.txt -workers "$(( ({{num_cpus()}} + 1) / 2 ))"
 
 install-json2ts:

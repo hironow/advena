@@ -1,0 +1,8 @@
+# core-shell-gate の一覧。1 行が、shell に残る判断 1 つ:
+# file<TAB>declaration<TAB>expression<TAB>kind<TAB>reason
+# 理由には、その判断が shell に属する訳か、lib/domain へ移す issue を書く。
+# 判断を移すか消す commit で、その行も消す。
+auth.ts	<module>	!email	branch	Firebase の ID トークンの email は省略できる型。無ければ許可リストと照合できないので断る
+auth.ts	<module>	!isAllowed	branch	許可されていない人のサインインを、例外で断る。誰を許可するかは lib/domain/allow-list.ts が決める
+auth.ts	<module>	userInFirestore === null	branch	初めてサインインした人の利用者文書を作る。Firestore を読んだ結果で、次に書くかどうかが決まる
+auth.ts	session	session.user	branch	Auth.js の session の user は省略できる型

@@ -64,7 +64,7 @@ policy:
     # The gate itself
     - '^(justfile|glossary/mod\.just)$'
     # Sign-in, access rules, and encrypted environment files
-    - '^frontend/web/(auth(\.config)?|middleware)\.ts$'
+    - '^frontend/web/(auth(\.config)?|middleware|lib/domain/allow-list)\.ts$'
     - '^frontend/web/app/\(auth\)/'
     - '^frontend/web/(firestore\.rules|storage\.rules|cors\.json|firebase\.json|\.firebaserc)$'
     - '(^|/)\.env(\.[^/]+)?$'

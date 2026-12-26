@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedEmail } from "@/auth.config";
+import { isAllowedEmail } from "@/lib/domain/allow-list";
 
 describe("isAllowedEmail", () => {
   it.each([
     ["user@example.com", "example.com"],
+    ["a@example.com", "example.com"],
     ["user@example.com", "@example.com"],
     ["user@example.com", "example.org, example.com"],
     ["User@Example.COM", "example.com"],

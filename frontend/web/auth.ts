@@ -1,5 +1,6 @@
 import NextAuth from "next-auth";
-import { authConfig, isAllowedEmail } from "./auth.config";
+import { authConfig } from "./auth.config";
+import { isAllowedEmail } from "./lib/domain/allow-list";
 import { getAdminAuth } from "@/lib/firebase/admin";
 import { signInSchema } from "@/lib/zod";
 import type { DefaultSession, Session } from "next-auth";
@@ -35,13 +36,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (!email) {
             throw new Error("Email not found");
           }
-          if (
-            !isAllowedEmail(
-              email,
-              process.env.ALLOWED_DOMAINS_LIST,
-              process.env.ALLOWED_EMAILS_LIST,
-            )
-          ) {
+          const isAllowed = isAllowedEmail(
+            email,
+            process.env.ALLOWED_DOMAINS_LIST,
+            process.env.ALLOWED_EMAILS_LIST,
+          );
+          if (!isAllowed) {
             throw new Error("Unauthorized email");
           }
 
