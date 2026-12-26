@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 from typing import Any
 
 import pytest
@@ -15,7 +15,7 @@ def _book(metadata: dict[str, Any]) -> MstBook:
         isbn="1111",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata=metadata,
     )
 
@@ -76,7 +76,7 @@ def test_no_metadata():
         isbn="1234567890",
         jp_e_code="jp_test",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 12, 0, 0),
+        released=date(2020, 1, 1),
         metadata={},
     )
     expected = "1冊目 title:Test Book\nmetadata:\n"
@@ -90,7 +90,7 @@ def test_metadata_string():
         isbn="111",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"author": "John Doe"},
     )
     expected = "1冊目 title:String Test\nmetadata:\n* author: John Doe\n"
@@ -104,7 +104,7 @@ def test_metadata_string_empty():
         isbn="222",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"author": ""},
     )
     expected = "1冊目 title:Empty String Test\nmetadata:\n"
@@ -118,7 +118,7 @@ def test_metadata_list():
         isbn="333",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"tags": ["fiction", "novel"]},
     )
     expected = "1冊目 title:List Test\nmetadata:\n* tags: fiction, novel\n"
@@ -132,7 +132,7 @@ def test_metadata_list_empty():
         isbn="444",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"tags": []},
     )
     expected = "1冊目 title:Empty List Test\nmetadata:\n"
@@ -146,7 +146,7 @@ def test_metadata_list_all_none():
         isbn="555",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"tags": [None, None]},
     )
     expected = "1冊目 title:List All None\nmetadata:\n"
@@ -160,7 +160,7 @@ def test_metadata_dict():
         isbn="666",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"info": {"pages": 300, "publisher": "XYZ"}},
     )
     # dict の出力は {k:v} の順序が定義された順序で出力されるため、ここではリテラルで定義した順序を前提としています。
@@ -175,7 +175,7 @@ def test_metadata_dict_empty():
         isbn="777",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"info": {}},
     )
     expected = "1冊目 title:Empty Dict Test\nmetadata:\n"
@@ -189,7 +189,7 @@ def test_skipped_keys():
         isbn="888",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={
             "bibRecordCategory": "Some Category",
             "publicationPlace": "Tokyo",
@@ -208,7 +208,7 @@ def test_multiple_metadata_keys_sorted():
         isbn="999",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={
             "year": "2020",
             "author": "Alice",
@@ -233,7 +233,7 @@ def test_metadata_with_none_value():
         isbn="1010",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"rating": None, "review": "Good book"},
     )
     # "rating" は None なのでスキップされ、"review" のみ出力される
@@ -248,7 +248,7 @@ def test_metadata_unsupported_type():
         isbn="1111",
         jp_e_code="code",
         link="http://example.com",
-        published=datetime(2020, 1, 1, 0, 0, 0),
+        released=date(2020, 1, 1),
         metadata={"pages": 300},  # int 型は対応外
     )
     expected = "1冊目 title:Unsupported Type Test\nmetadata:\n"

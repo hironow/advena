@@ -160,3 +160,15 @@ def test_a_day_without_books_is_skipped_without_asking_the_llm(
 
     assert SHOW.get().to_dict()["status"] == "skipped"
     assert datasets == []
+
+
+def test_master_data_without_release_dates_is_refused(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    masterdata = _masterdata({}).replace('"released"', '"published"')
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: masterdata)
+
+    with pytest.raises(ValueError, match="released"):
+        _produce()
+
+    assert datasets == []
