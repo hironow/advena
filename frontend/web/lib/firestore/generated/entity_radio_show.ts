@@ -25,7 +25,6 @@ export interface RadioShow {
 export interface RadioShowBook {
   title: string;
   url: string;
-  thumbnail_url: string;
   isbn: string;
   jp_e_code: string;
 }

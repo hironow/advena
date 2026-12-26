@@ -69,3 +69,30 @@ def test_ng_words_do_not_reach_the_llm(
     workflows.exec_run_agent_and_tts_workflow("show", "private/m.json", BROADCAST_DAY)
 
     assert datasets == ["1冊目 title:Title\nsummary:Summary\nmetadata:\n\n"]
+
+
+def test_published_books_carry_no_cover_image(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    published: list[list[dict[str, str]]] = []
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+    monkeypatch.setattr(
+        workflows.entity_radio_show,
+        "publish",
+        lambda _id, _audio, _script, books, broadcasted_at: published.append(
+            [book.model_dump() for book in books]
+        ),
+    )
+
+    workflows.exec_run_agent_and_tts_workflow("show", "private/m.json", BROADCAST_DAY)
+
+    assert published == [
+        [
+            {
+                "title": "Title",
+                "url": "http://example.com/1",
+                "isbn": "1111",
+                "jp_e_code": "",
+            }
+        ]
+    ]

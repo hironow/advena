@@ -17,7 +17,6 @@ def convert_to_book_prompt(
     # linkはいらない
     # metadataのnullばっかりの項目はいらない
     # publishedはJSTに変換する
-    # thumbnail_linkもいらない
 
     title = mst_book.title
     summary = mst_book.summary

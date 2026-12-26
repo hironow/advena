@@ -22,7 +22,6 @@ def test_split_books_classification():
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link1",
-            thumbnail_link="thumb1",
             published=datetime(
                 2025, 2, 10, 10, 0, 0, tzinfo=ZoneInfo("UTC")
             ),  # JST: 19:00 (2/10)
@@ -33,7 +32,6 @@ def test_split_books_classification():
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link2",
-            thumbnail_link="thumb2",
             # 2025-02-11 03:00 UTC → JST: 12:00 (2/11)
             published=datetime(2025, 2, 11, 3, 0, 0, tzinfo=ZoneInfo("UTC")),
         ),
@@ -43,7 +41,6 @@ def test_split_books_classification():
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link3",
-            thumbnail_link="thumb3",
             # 2025-02-12 01:00 UTC → JST: 10:00 (2/12)
             published=datetime(2025, 2, 12, 1, 0, 0, tzinfo=ZoneInfo("UTC")),
         ),
@@ -70,7 +67,6 @@ def test_split_books_skip_none():
     book_invalid = MstBook.construct(
         title="Invalid Book",
         link="link_invalid",
-        thumbnail_link="thumb_invalid",
         published=None,
         metadata={},
     )
@@ -80,7 +76,6 @@ def test_split_books_skip_none():
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="link_valid",
-        thumbnail_link="thumb_valid",
         # 2025-02-11 03:00 UTC → JST: 12:00 (2/11)
         published=datetime(2025, 2, 11, 3, 0, 0, tzinfo=ZoneInfo("UTC")),
     )
@@ -119,7 +114,6 @@ def test_split_books_timezone_consistency():
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_past",
-        thumbnail_link="thumb_utc_past",
         published=datetime(2025, 2, 10, 14, 0, 0, tzinfo=ZoneInfo("UTC")),
     )
     # 当日と分類する例：
@@ -130,7 +124,6 @@ def test_split_books_timezone_consistency():
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_current",
-        thumbnail_link="thumb_utc_current",
         published=datetime(2025, 2, 11, 0, 0, 0, tzinfo=ZoneInfo("UTC")),
     )
     # 2025-02-11 14:30:00 UTC → JST: 2025-02-11 23:30:00
@@ -140,7 +133,6 @@ def test_split_books_timezone_consistency():
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_current2",
-        thumbnail_link="thumb_utc_current2",
         published=datetime(2025, 2, 11, 14, 30, 0, tzinfo=ZoneInfo("UTC")),
     )
     # 2025-02-12 00:30:00 UTC → JST: 2025-02-12 09:30:00
@@ -150,7 +142,6 @@ def test_split_books_timezone_consistency():
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_future",
-        thumbnail_link="thumb_utc_future",
         published=datetime(2025, 2, 12, 0, 30, 0, tzinfo=ZoneInfo("UTC")),
     )
 

@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 import { fileURLToPath, URL } from "node:url";
 
 export default defineConfig({
+  // tsconfig.json は Next.js のために JSX をそのまま残すので、テストではここで変換する
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "jsdom", // React コンポーネントのテストには jsdom を利用
     globals: true, // グローバル変数を利用する

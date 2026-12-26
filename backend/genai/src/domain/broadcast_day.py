@@ -13,7 +13,6 @@ class MstBook(BaseModel):
     isbn: str
     jp_e_code: str
     link: str
-    thumbnail_link: str
     published: datetime
     metadata: dict[str, Any] = {}
 

@@ -3,10 +3,6 @@ from urllib.parse import urlencode
 # 国立国会図書館サーチの RSS フィード
 RSS_URL_BASE = "https://ndlsearch.ndl.go.jp/rss/ndls/bib.xml"
 
-# 書影API
-# see: https://ndlsearch.ndl.go.jp/help/api/thumbnail
-THUMBNAIL_URL_BASE = "https://ndlsearch.ndl.go.jp/thumbnail/"
-
 # OAI-PMH
 # 詳細データを取る用 metadataPrefix は dcndl (DC-NDL(RDF)) の方が詳細情報が多い
 # 例: https://ndlsearch.ndl.go.jp/api/oaipmh?verb=GetRecord&metadataPrefix=oai_dc&identifier=oai:ndlsearch.ndl.go.jp:R100000137-I9784621310328
@@ -19,18 +15,6 @@ OAI_PMH_URL_BASE = "https://ndlsearch.ndl.go.jp/api/oaipmh"
 JPRO_REPOSITORY = "R100000137"
 
 # NOTE: I9784621310328 の I のあとが 13桁 であれば ISBN 、20桁であれば JP-eコード とみなす
-
-
-def thumbnail(isbn_or_jpecode: str) -> str:
-    """書影画像を取得するための URL を生成する
-    例: https://ndlsearch.ndl.go.jp/thumbnail/9784422311074.jpg
-    """
-    # ハイフンがあれば取り除く
-    isbn_or_jpecode = isbn_or_jpecode.replace("-", "")
-    # ISBN は 13 桁でハイフン区切りなし。JP-eコードは 20 桁で区切りなし
-    if len(isbn_or_jpecode) not in (13, 20):
-        raise ValueError("ISBN or JP-eCode should be 13 or 20 digits")
-    return f"{THUMBNAIL_URL_BASE}{isbn_or_jpecode}.jpg"
 
 
 def latest_all(size: int = 100) -> str:

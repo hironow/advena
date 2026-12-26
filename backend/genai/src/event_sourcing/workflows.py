@@ -48,7 +48,7 @@ from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
 from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
-from src.domain.ndl_search import latest_all, thumbnail
+from src.domain.ndl_search import latest_all
 from src.domain.show_script import extract_script_block
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.llm import agent
@@ -139,9 +139,7 @@ def exec_fetch_rss_and_oai_pmh_workflow(
 
         # oai_pmh から書誌情報を取得する
         metadata: dict[str, Any] = {}
-        thumbnail_link: str = ""
         if item.isbn != "":
-            thumbnail_link = thumbnail(item.isbn)
             cached_metadata = get_closest_cached_oai_pmh_file(item.isbn, ISBN_DIR)
             if cached_metadata is None:
                 metadata = get_metadata_by_isbn(item.isbn)
@@ -157,7 +155,6 @@ def exec_fetch_rss_and_oai_pmh_workflow(
                 metadata = json.loads(cached_metadata.read().decode("utf-8"))
                 logger.info("キャッシュからisbn metadataを取得しました。")
         elif item.jp_e_code != "":
-            thumbnail_link = thumbnail(item.jp_e_code)
             cached_metadata = get_closest_cached_oai_pmh_file(
                 item.jp_e_code, JP_E_CODE_DIR
             )
@@ -184,7 +181,6 @@ def exec_fetch_rss_and_oai_pmh_workflow(
             isbn=item.isbn,
             jp_e_code=item.jp_e_code,
             link=item.link,
-            thumbnail_link=thumbnail_link,
             published=item.published or utcnow,
             metadata=metadata,
         )
@@ -263,7 +259,6 @@ def exec_run_agent_and_tts_workflow(
             entity_radio_show.RadioShowBook(
                 title=mst_book.title,
                 url=mst_key,
-                thumbnail_url=mst_book.thumbnail_link,
                 isbn=mst_book.isbn,
                 jp_e_code=mst_book.jp_e_code,
             )

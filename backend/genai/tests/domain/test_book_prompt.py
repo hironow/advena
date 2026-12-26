@@ -14,7 +14,6 @@ def _book(metadata: dict[str, Any]) -> MstBook:
         isbn="1111",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata=metadata,
     )
@@ -57,7 +56,6 @@ def test_no_metadata():
         isbn="1234567890",
         jp_e_code="jp_test",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 12, 0, 0),
         metadata={},
     )
@@ -73,7 +71,6 @@ def test_metadata_string():
         isbn="111",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"author": "John Doe"},
     )
@@ -89,7 +86,6 @@ def test_metadata_string_empty():
         isbn="222",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"author": ""},
     )
@@ -105,7 +101,6 @@ def test_metadata_list():
         isbn="333",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"tags": ["fiction", "novel"]},
     )
@@ -121,7 +116,6 @@ def test_metadata_list_empty():
         isbn="444",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"tags": []},
     )
@@ -139,7 +133,6 @@ def test_metadata_list_all_none():
         isbn="555",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"tags": [None, None]},
     )
@@ -155,7 +148,6 @@ def test_metadata_dict():
         isbn="666",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"info": {"pages": 300, "publisher": "XYZ"}},
     )
@@ -172,7 +164,6 @@ def test_metadata_dict_empty():
         isbn="777",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"info": {}},
     )
@@ -190,7 +181,6 @@ def test_skipped_keys():
         isbn="888",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={
             "bibRecordCategory": "Some Category",
@@ -211,7 +201,6 @@ def test_multiple_metadata_keys_sorted():
         isbn="999",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={
             "year": "2020",
@@ -239,7 +228,6 @@ def test_metadata_with_none_value():
         isbn="1010",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"rating": None, "review": "Good book"},
     )
@@ -256,7 +244,6 @@ def test_metadata_unsupported_type():
         isbn="1111",
         jp_e_code="code",
         link="http://example.com",
-        thumbnail_link="http://example.com/thumbnail",
         published=datetime(2020, 1, 1, 0, 0, 0),
         metadata={"pages": 300},  # int 型は対応外
     )

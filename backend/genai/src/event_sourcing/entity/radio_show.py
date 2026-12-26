@@ -26,7 +26,6 @@ class RadioShowId(BaseModel):
 class RadioShowBook(BaseModel):
     title: str
     url: str
-    thumbnail_url: str
     isbn: str
     jp_e_code: str
 
