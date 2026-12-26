@@ -1,7 +1,9 @@
 rules_version = '2';
 service firebase.storage {
   function isSignedIn() {
-    return request.auth != null;
+    return request.auth != null
+      && request.auth.token.firebase.sign_in_provider == "google.com"
+      && request.auth.token.email_verified == true;
   }
 
   match /b/{bucket}/o {

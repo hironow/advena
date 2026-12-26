@@ -1,6 +1,6 @@
 import NextAuth from "next-auth";
 import { authConfig } from "./auth.config";
-import { isAllowedEmail } from "./lib/domain/allow-list";
+import { isAllowedAccount } from "./lib/domain/allow-list";
 import { getAdminAuth } from "@/lib/firebase/admin";
 import { signInSchema } from "@/lib/zod";
 import type { DefaultSession, Session } from "next-auth";
@@ -32,17 +32,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           const { idToken } = await signInSchema.parseAsync(credentials);
           const decoded = await adminAuth.verifyIdToken(idToken);
 
-          const email = decoded.email;
-          if (!email) {
-            throw new Error("Email not found");
-          }
-          const isAllowed = isAllowedEmail(
-            email,
+          const isAllowed = isAllowedAccount(
+            {
+              provider: decoded.firebase.sign_in_provider,
+              email: decoded.email,
+              emailVerified: decoded.email_verified,
+            },
             process.env.ALLOWED_DOMAINS_LIST,
             process.env.ALLOWED_EMAILS_LIST,
           );
           if (!isAllowed) {
-            throw new Error("Unauthorized email");
+            throw new Error("Unauthorized account");
           }
 
           // NOTE: firebase auth uidを使ってユーザーを一意に識別する

@@ -3,7 +3,6 @@
 # 理由には、その判断が shell に属する訳か、lib/domain へ移す issue を書く。
 # 判断を移すか消す commit で、その行も消す。
 auth.config.ts	<module>	auth?.user != null	branch	Auth.js のセッションと、その user は省略できる型。user があればサインイン済み。どのページを見せるかは lib/domain/page-access.ts が決める
-auth.ts	<module>	!email	branch	Firebase の ID トークンの email は省略できる型。無ければ許可リストと照合できないので断る
 auth.ts	<module>	!isAllowed	branch	許可されていない人のサインインを、例外で断る。誰を許可するかは lib/domain/allow-list.ts が決める
 auth.ts	<module>	userInFirestore === null	branch	初めてサインインした人の利用者文書を作る。Firestore を読んだ結果で、次に書くかどうかが決まる
 auth.ts	session	session.user	branch	Auth.js の session の user は省略できる型

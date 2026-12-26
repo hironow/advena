@@ -34,7 +34,7 @@
 | failed | `showFailed` | production | 制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ | 番組文書 | 回収処理, 配信打ち切り |
 | 回収処理 | `recoveryRun` | operations | 作成から 3 時間を過ぎ、有効な制作権の無い creating と producing の番組を failed にする処理。毎日の収集（latest_all）の始めに動く。3 時間は、再配信の窓（5 回で約 75 分）と Cloud Run のタイムアウトの上限（60 分）の合計より長い | failed, 制作権 | 収集実行 |
 | 過去日指定の収集 | `staffRerun` | operations | 運用者が /async_task に broadcasted_at を付けて呼び、過去の日の番組文書を作ること。broadcasted_at にタイムゾーンが無ければ、UTC とみなす。その日の番組文書が既にあれば何もしない。作り直すには、先にその番組文書を消す | 収集実行, 番組対象日 |  |
-| 聴取者 | `listener` | account | 許可されたドメインかメールアドレスの Google アカウントでサインインした人。公開済み番組の一覧を読める |  |  |
+| 聴取者 | `listener` | account | 許可されたドメインかメールアドレスの Google アカウントでサインインした人。メールアドレスは確認済みのものに限り、メールとパスワードなど、ほかの方法でのサインインは受け付けない。公開済み番組の一覧を読める |  |  |
 | 利用者文書 | `userDoc` | account | users コレクションの 1 文書。サインイン時に firebase_uid で探し、無ければトランザクションの中で status=creating、version 0 で作る。/add_user が created にする。Python 側で読み出すときの移行（版 0 から 1）も creating を created に変える | 聴取者 |  |
 | 登録キーワード | `userKeyword` | account | users/{id}/keywords の文書。データの型はあるが、書き込む経路はコードにない（Firestore rules も write: false） | 利用者文書 |  |
 | キーワード番組 | `keywordShow` | publication | 登録キーワードで絞った番組。業務上は予定だが未実装で、/async_task の kind=latest_with_keywords_by_user は何もしない | 登録キーワード, 公開済み番組 |  |

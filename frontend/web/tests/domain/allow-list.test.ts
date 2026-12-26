@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedEmail } from "@/lib/domain/allow-list";
+import { isAllowedAccount, isAllowedEmail } from "@/lib/domain/allow-list";
 
 describe("isAllowedEmail", () => {
   it.each([
@@ -45,5 +45,30 @@ describe("isAllowedEmail", () => {
     ["", ","],
   ])("refuses %s when the addresses are %j", (email, emails) => {
     expect(isAllowedEmail(email, undefined, emails)).toBe(false);
+  });
+});
+
+describe("isAllowedAccount", () => {
+  const listed = { provider: "google.com", email: "user@example.com", emailVerified: true };
+
+  it("allows a Google account whose address is on the list", () => {
+    expect(isAllowedAccount(listed, "example.com", undefined)).toBe(true);
+    expect(isAllowedAccount(listed, undefined, "user@example.com")).toBe(true);
+  });
+
+  it.each(["password", "github.com", "phone", "anonymous", "custom", "Google.com", ""])(
+    "refuses an account that signed in with %j",
+    (provider) => {
+      expect(isAllowedAccount({ ...listed, provider }, "example.com", undefined)).toBe(false);
+    },
+  );
+
+  it.each([
+    ["is on neither list", { ...listed, email: "user@example.org" }],
+    ["is missing", { ...listed, email: undefined }],
+    ["is not verified", { ...listed, emailVerified: false }],
+    ["has no verification state", { ...listed, emailVerified: undefined }],
+  ])("refuses a Google account whose address %s", (_, account) => {
+    expect(isAllowedAccount(account, "example.com", "other@example.com")).toBe(false);
   });
 });

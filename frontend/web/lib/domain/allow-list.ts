@@ -1,4 +1,19 @@
+interface SignInAccount {
+  provider: string;
+  email?: string;
+  emailVerified?: boolean;
+}
+
 /** domains と emails は、環境変数にあるカンマ区切りの一覧 */
+export function isAllowedAccount(account: SignInAccount, domains = "", emails = ""): boolean {
+  return (
+    account.provider === "google.com" &&
+    account.emailVerified === true &&
+    account.email !== undefined &&
+    isAllowedEmail(account.email, domains, emails)
+  );
+}
+
 export function isAllowedEmail(email: string, domains = "", emails = ""): boolean {
   const address = email.toLowerCase();
   const at = address.lastIndexOf("@");
