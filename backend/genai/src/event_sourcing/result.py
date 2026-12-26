@@ -1,11 +1,11 @@
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import TypeVar
 
 TSuccess = TypeVar("TSuccess")
 TFailure = TypeVar("TFailure")
 
 
-class Ok(Generic[TSuccess]):
+class Ok[TSuccess]:
     """成功を表すクラス"""
 
     __match_args__ = ("value",)
@@ -17,7 +17,7 @@ class Ok(Generic[TSuccess]):
         return f"Ok({self.value!r})"
 
 
-class Error(Generic[TFailure]):
+class Error[TFailure]:
     """失敗を表すクラス"""
 
     __match_args__ = ("value",)

@@ -1,5 +1,3 @@
-import pytest
-
 import src.tts.google as tts_google
 
 

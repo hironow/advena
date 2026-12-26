@@ -63,7 +63,7 @@ def test_radio_get_migrate_minimal_document():
 def test_radio_update():
     """
     radio_update() による更新処理を検証する。
-    既存ドキュメントの title や host を更新し、Firestore に正しく反映されることを確認する。
+    既存ドキュメントの audio_url を更新し、Firestore に正しく反映されることを確認する。
     """
     radio_show_id = "test_radio_show_2"
     minimal_doc = {
@@ -79,13 +79,14 @@ def test_radio_update():
     radio_show = get(radio_show_id)
     assert radio_show is not None
 
-    # 更新用データ作成（title, host を変更）
+    # 更新用データ作成（audio_url を変更）
     updated_data = radio_show.model_dump()
+    updated_data["audio_url"] = "https://example.com/audio"
     updated_radio_show = RadioShow(**updated_data)
 
     update(radio_show_id, updated_radio_show)
 
-    updated_doc = doc_ref.get().to_dict()
+    assert doc_ref.get().to_dict() == updated_radio_show.model_dump()
 
 
 # ---------------------------------------------------------------------------

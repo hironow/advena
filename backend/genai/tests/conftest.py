@@ -33,7 +33,3 @@ def disable_wandb_and_weave():
     os.environ["WANDB_SILENT"] = "true"
     os.environ["WANDB_MODE"] = "offline"
     logger.info("Wandb is disabled")
-
-    import weave
-
-    logger.info("Weave is imported")

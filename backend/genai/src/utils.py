@@ -12,7 +12,7 @@ def is_valid_uuid(value: str) -> bool:
     try:
         uuid.UUID(value, version=4)
         return True
-    except:
+    except ValueError:
         return False
 
 
@@ -27,7 +27,7 @@ def is_valid_iso_format(value: str) -> bool:
     try:
         datetime.fromisoformat(value)
         return True
-    except:
+    except ValueError:
         return False
 
 
