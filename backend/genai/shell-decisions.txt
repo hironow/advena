@@ -1,0 +1,259 @@
+# core-shell-gate の一覧。1 行が、shell に残る判断 1 つ:
+# file<TAB>declaration<TAB>expression<TAB>kind<TAB>reason
+# 理由には、その判断が shell に属する訳か、src/domain へ移す issue を書く。
+# 判断を移すか消す commit で、その行も消す。
+src/blob/storage.py	<module>	os.getenv("USE_FIREBASE_EMULATOR") == "true"	branch	接続先の設定。エミュレータでは、バケット名を Firebase の既定の規則で作る
+src/blob/storage.py	masterdata	MASTERDATA_DIR = f"{PRIVATE_DIR}/masterdata"	anchor	結合マスタデータを置く GCS のパス。保存先はこの adapter が決め、中身は workflows.py が組み立てる
+src/blob/storage.py	_upload_blob_file	acl	branch	predefined_acl は、公開するファイルのときだけ GCS の API に渡す
+src/blob/storage.py	_upload_blob_string	acl	branch	predefined_acl は、公開するファイルのときだけ GCS の API に渡す
+src/blob/storage.py	put_tts_script_file	script == ""	branch	空の台本を、公開の場所に書かないための入力検査
+src/blob/storage.py	put_tts_script_file	signature == ""	branch	空の signature では、public/radio_show_script/.txt に書いてしまう
+src/blob/storage.py	put_tts_script_file	signature == "" or script == ""	branch	どちらかが空なら、GCS に書く前に止める
+src/blob/storage.py	showScript	blob_path = f"{RADIO_SHOW_SCRIPT_DIR}/{signature}.txt"	anchor	番組台本を置く GCS のパス。公開 URL の形なので adapter が決める
+src/blob/storage.py	put_tts_audio_file	signature == ""	branch	空の signature では、public/radio_show_audio/.mp3 に書いてしまう
+src/blob/storage.py	showAudio	blob_path = f"{RADIO_SHOW_AUDIO_DIR}/{signature}.mp3"	anchor	番組音声を置く GCS のパス。公開 URL の形なので adapter が決める
+src/blob/storage.py	put_rss_xml_file	prefix_dir == ""	branch	空の prefix_dir では、どの種類の RSS か分からない場所に書いてしまう
+src/blob/storage.py	put_rss_xml_file	last_build_date_w_tz.tzinfo != JST	branch	ファイル名の日時を JST で書くための変換。読む側も JST の日付でファイルを探す
+src/blob/storage.py	put_oai_pmh_json	json_str == ""	branch	空の書誌をキャッシュに書くと、次の収集が JSON として読めずに失敗する
+src/blob/storage.py	put_oai_pmh_json	signature == ""	branch	空の signature では、どの本の書誌か分からないファイルができる
+src/blob/storage.py	put_oai_pmh_json	prefix_dir == ""	branch	空の prefix_dir では、ISBN と JP-eコードのどちらの置き場でもない場所に書いてしまう
+src/blob/storage.py	put_oai_pmh_json	signature == "" or json_str == ""	branch	signature か json_str が空なら、GCS に書く前に止める
+src/blob/storage.py	put_oai_pmh_json	signature == "" or json_str == "" or prefix_dir == ""	branch	3 つの引数のどれかが空なら、GCS に書く前に止める
+src/blob/storage.py	put_combined_json_file	json_str == ""	branch	空の結合マスタデータを保存すると、制作実行が読み込みで失敗する
+src/blob/storage.py	put_combined_json_file	signature == ""	branch	空の signature では、private/masterdata/.json に書いてしまう
+src/blob/storage.py	put_combined_json_file	signature == "" or json_str == ""	branch	どちらかが空なら、GCS に書く前に止める
+src/blob/storage.py	get_closest_cached_rss_file	prefix_dir == ""	branch	空の prefix_dir では、どの種類の RSS でもない置き場を探してしまう
+src/blob/storage.py	get_closest_cached_rss_file	target_utc is None	branch	None を ValueError にする入力検査。呼び出し側は ValueError をキャッシュ無しとして扱う
+src/blob/storage.py	get_closest_cached_rss_file	not blobs	branch	GCS の一覧が空なら、キャッシュ無しとして None を返す
+src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	branch	一覧の最初のファイルを、比べる相手として置く。最新の 1 つを選ぶ判断は #227 で移す
+src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
+src/blob/storage.py	get_closest_cached_rss_file	newest_blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
+src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None and newest_blob.time_created is not None	branch	両方の作成日時があるときだけ比べられる
+src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None and newest_blob.time_created is not None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_rss_file	blob.time_created > newest_blob.time_created	branch	キャッシュは最新の 1 つを使うという業務の判断。#227 で移す
+src/blob/storage.py	get_closest_cached_rss_file	blob.time_created > newest_blob.time_created	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	branch	空の一覧は先に除いたので真にならない。newest_blob の型から None を外すためにある
+src/blob/storage.py	get_closest_cached_oai_pmh_file	prefix_dir == ""	branch	空の prefix_dir では、ISBN と JP-eコードのどちらの置き場を探すか決まらない
+src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == ""	branch	空の target_isbn では、置き場のすべてのファイルが検索に当たり、別の本の書誌を返してしまう
+src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == "" or prefix_dir == ""	branch	どちらかが空なら、GCS を検索する前に止める
+src/blob/storage.py	get_closest_cached_oai_pmh_file	not blobs	branch	GCS の一覧が空なら、キャッシュ無しとして None を返す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	branch	一覧の最初のファイルを、比べる相手として置く。最新の 1 つを選ぶ判断は #227 で移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
+src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None and newest_blob.time_created is not None	branch	両方の作成日時があるときだけ比べられる
+src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None and newest_blob.time_created is not None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created > newest_blob.time_created	branch	キャッシュは最新の 1 つを使うという業務の判断。#227 で移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created > newest_blob.time_created	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	branch	空の一覧は先に除いたので真にならない。newest_blob の型から None を外すためにある
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None	branch	作成日時が None なら日数を数えられない。その書誌を期限内とみなす扱いは #227 で移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None\n        and get_diff_days(utcnow, newest_blob.time_created) > 7	branch	書誌のキャッシュを 7 日まで有効とする業務の判断。#227 で移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	get_diff_days(utcnow, newest_blob.time_created) > 7	branch	書誌のキャッシュを 7 日まで有効とする業務の判断。#227 で移す
+src/blob/storage.py	get_json_file	blob_path == ""	branch	空のパスで GCS を呼ばないための入力検査
+src/book/feed.py	ndlFeed	httpx.get(url, timeout=300)	anchor	NDL の RSS を HTTP で取る I/O そのもの
+src/book/feed.py	parse_rss	last_build_date_struct	branch	RSS に更新日時も公開日時も無ければ、feedparser は None を返す。外部の形式の読み取り
+src/book/oai_pmh.py	_get_metadata_by_identifier	identifier == ""	branch	空の identifier では、NDL に存在しない識別子を問い合わせてしまう
+src/book/oai_pmh.py	_get_metadata_by_identifier	repository == ""	branch	空の repository では、NDL に存在しない識別子を問い合わせてしまう
+src/book/oai_pmh.py	_get_metadata_by_identifier	repository == "" or identifier == ""	branch	どちらかが空なら、NDL に問い合わせる前に止める
+src/book/oai_pmh.py	bibMetadata	def get_metadata_by_isbn	anchor	ISBN で NDL の OAI-PMH に問い合わせる adapter の入口
+src/book/oai_pmh.py	get_metadata_by_isbn	len(isbn) != 13	branch	ISBN は 13 桁という規則。domain/ndl_search.py の thumbnail にも同じ規則があり、#227 でまとめる
+src/book/oai_pmh.py	bibMetadata	def get_metadata_by_jp_e_code	anchor	JP-eコードで NDL の OAI-PMH に問い合わせる adapter の入口
+src/book/oai_pmh.py	get_metadata_by_jp_e_code	len(jp_e_code) != 20	branch	JP-eコードは 20 桁という規則。domain/ndl_search.py の thumbnail にも同じ規則があり、#227 でまとめる
+src/book/oai_pmh.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
+src/database/cloudevents.py	send_cloud_event	response.status_code < 300	branch	エミュレータ向けの送信の HTTP の結果を、ログに書き分ける
+src/database/firestore.py	<module>	os.getenv("USE_FIREBASE_EMULATOR") == "true"	branch	クライアントの設定。エミュレータ用の設定なら project を明示する。接続先は SDK が FIRESTORE_EMULATOR_HOST で決める
+src/database/firestore.py	<module>	os.getenv("CI") == "true"	branch	CI では本物の Firestore につながず、MockFirestore を使う
+src/database/firestore.py	<module>	use_emulator	branch	エミュレータに渡す project は、環境変数で明示する
+src/database/firestore.py	<module>	use_emulator	nesting	CI では MockFirestore を使うので、project を明示するかは CI でないときだけ決める
+src/event_sourcing/entity/radio_show.py	radioShow	class RadioShow(RadioShowId)	anchor	Firestore の radio_shows の文書の形。保存の形式なので adapter に置く
+src/event_sourcing/entity/radio_show.py	radioShow	__collection__ = "radio_shows"	anchor	Firestore のコレクションの名前。保存先なので adapter に置く
+src/event_sourcing/entity/radio_show.py	showCreating	status: Literal["creating"] | Literal["created"]	anchor	文書に保存する状態の値。公開済みを作り直さない判断は main.py にあり、#227 で移す
+src/event_sourcing/entity/radio_show.py	staffRerun	過去日の指定をしたいときは datetime で作成時に指定する	anchor	過去日の指定を文書に保存する場所。その日の本を選ぶ判断は domain/broadcast_day.py にある
+src/event_sourcing/entity/radio_show.py	broadcastDay	broadcasted_at: datetime | None = None	anchor	番組対象日を保存する場所。その日の本を選ぶ判断は domain/broadcast_day.py にある
+src/event_sourcing/entity/radio_show.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/radio_show.py	update_in_transaction	current_data != new_data	branch	トランザクションの中で読んだ今の値と同じなら、書き込みを省く
+src/event_sourcing/entity/radio_show.py	migrate	doc.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/radio_show.py	migrate	"version" not in doc_dict	branch	version の無い文書を版 0 とみなす、版の移行の規則。#227 で移す
+src/event_sourcing/entity/radio_show.py	migrate	current_version < RadioShow.__current_version__	branch	最新の版まで移行を繰り返す規則。#227 で移す
+src/event_sourcing/entity/radio_show.py	migrate	migration_func is None	branch	移行の関数が無い版では繰り返しをやめる規則。#227 で移す
+src/event_sourcing/entity/radio_show.py	migrate	migration_func is None	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/radio_show.py	migrate	new_doc.get("version") == current_version	branch	版が進まない移行で無限に繰り返さないための規則。#227 で移す
+src/event_sourcing/entity/radio_show.py	migrate	new_doc.get("version") == current_version	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/radio_show.py	migrate	auto_migrate and migration_applied	branch	移行したときだけ Firestore に書き戻す。移行したかどうかの判定は #227 で移す
+src/event_sourcing/entity/radio_show.py	get	not doc.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる
+src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ値の文書が複数ありうる。1 件に決まるときだけ返す
+src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
+src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) > 1	nesting	1 件でないときに、重複と 0 件を分ける位置
+src/event_sourcing/entity/radio_show.py	radioShow	radio_show_id = utils.new_id()	anchor	文書の ID は乱数で作るので shell に置く
+src/event_sourcing/entity/radio_show.py	showCreating	status="creating"	anchor	作成時に保存する状態。値は固定で、判断は無い
+src/event_sourcing/entity/radio_show.py	new	use_emulator	branch	エミュレータには Eventarc が無いので、文書の作成イベントを自分で送る
+src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開済みを作り直さない判断は main.py にあり、#227 で移す
+src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate_from_0_to_1	doc.get("status") == "creating"	branch	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
+src/event_sourcing/entity/user.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/user.py	update_in_transaction	current_data != new_data	branch	トランザクションの中で読んだ今の値と同じなら、書き込みを省く
+src/event_sourcing/entity/user.py	migrate	doc.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/user.py	migrate	"version" not in doc_dict	branch	version の無い文書を版 0 とみなす、版の移行の規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate	current_version < User.__current_version__	branch	最新の版まで移行を繰り返す規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate	migration_func is None	branch	移行の関数が無い版では繰り返しをやめる規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate	migration_func is None	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/user.py	migrate	new_doc.get("version") == current_version	branch	版が進まない移行で無限に繰り返さないための規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate	new_doc.get("version") == current_version	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/user.py	migrate	auto_migrate and migration_applied	branch	移行したときだけ Firestore に書き戻す。移行したかどうかの判定は #227 で移す
+src/event_sourcing/entity/user.py	get	not doc.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる
+src/event_sourcing/entity/user.py	get_by_firebase_uid	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ firebase_uid の文書が複数ありうる。1 件に決まるときだけ返す
+src/event_sourcing/entity/user.py	get_by_firebase_uid	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
+src/event_sourcing/entity/user.py	get_by_firebase_uid	len(docs) > 1	nesting	1 件でないときに、重複と 0 件を分ける位置
+src/event_sourcing/entity/user_keyword.py	userKeyword	class Keyword(KeywordId)	anchor	Firestore の keywords の文書の形。保存の形式なので adapter に置く
+src/event_sourcing/entity/user_keyword.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/user_keyword.py	update_in_transaction	current_data != new_data	branch	トランザクションの中で読んだ今の値と同じなら、書き込みを省く
+src/event_sourcing/entity/user_keyword.py	migrate	doc.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
+src/event_sourcing/entity/user_keyword.py	migrate	"version" not in doc_dict	branch	version の無い文書を版 0 とみなす、版の移行の規則。#227 で移す
+src/event_sourcing/entity/user_keyword.py	migrate	current_version < Keyword.__current_version__	branch	最新の版まで移行を繰り返す規則。#227 で移す
+src/event_sourcing/entity/user_keyword.py	migrate	migration_func is None	branch	移行の関数が無い版では繰り返しをやめる規則。#227 で移す
+src/event_sourcing/entity/user_keyword.py	migrate	migration_func is None	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/user_keyword.py	migrate	new_doc.get("version") == current_version	branch	版が進まない移行で無限に繰り返さないための規則。#227 で移す
+src/event_sourcing/entity/user_keyword.py	migrate	new_doc.get("version") == current_version	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
+src/event_sourcing/entity/user_keyword.py	migrate	auto_migrate and migration_applied	branch	移行したときだけ Firestore に書き戻す。移行したかどうかの判定は #227 で移す
+src/event_sourcing/entity/user_keyword.py	get	not doc.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる
+src/event_sourcing/entity/user_keyword.py	get_by_field	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ値の文書が複数ありうる。1 件に決まるときだけ返す
+src/event_sourcing/entity/user_keyword.py	get_by_field	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
+src/event_sourcing/entity/user_keyword.py	get_by_field	len(docs) > 1	nesting	1 件でないときに、重複と 0 件を分ける位置
+src/event_sourcing/workflows.py	collectionRun	def exec_fetch_rss_and_oai_pmh_workflow	anchor	収集実行の入口。RSS と書誌の読み込みと保存の順番を決める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	target_url == ""	branch	空の URL で RSS を取りに行かないための入力検査
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	prefix_dir == ""	branch	RSS のキャッシュを探す場所の名前。空だと get_closest_cached_rss_file が断るので、先に検査する
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	suffix_dir == ""	branch	RSS のキャッシュを探す場所と置く場所の名前に入る。空だと、取得件数の違う RSS が同じ場所に混ざる
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	prefix_dir == "" or suffix_dir == ""	branch	どちらかが空なら、RSS を読む前に止める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at is not None	branch	broadcasted_at は省略できる引数で、あるときだけ検査する
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は日付が一意に決まらないので、保存する前に止める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at.tzinfo is None	nesting	省略できる broadcasted_at が渡されたときだけ行う検査の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_xml is None	branch	キャッシュがあれば読み、無ければ NDL から取る。どちらを読むかの順番
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	raw_xml == ""	branch	NDL の応答の本文が空なら、解析せずに止める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	raw_xml == ""	nesting	NDL から取ったときだけ行う検査の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	last_build_date is None	branch	RSS の更新日時が無いと、キャッシュと結合マスタデータのファイル名を作れない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	last_build_date is None	nesting	NDL から取った RSS を読んだ直後の検査の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	last_build_date is None	branch	RSS の更新日時が無いと、結合マスタデータのファイル名を作れない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	last_build_date is None	nesting	キャッシュの RSS を読んだ直後の検査の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	entry is None	branch	feedparser の一覧に None が混じっても、残りの項目を処理するための検査
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	entry is None	nesting	RSS の項目ごとの繰り返しの中の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	convert_to_entry_item(entry)	pingpong	項目ごとの繰り返しなので、前の項目の読み書きの後に来る。ここで得る isbn と jp_e_code が、次に読む書誌を決める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.isbn != ""	branch	ISBN があれば JP-eコードより先に使う業務の判断。#227 で移す
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.isbn != ""	nesting	項目ごとの繰り返しの中で書誌の読み先を選ぶ位置。#227 で判断ごと移す
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	thumbnail(item.isbn)	pingpong	convert_to_entry_item が返した isbn から URL を作るだけで、次に読むものは変えない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	branch	書誌のキャッシュがあれば読み、無ければ NDL に問い合わせる。どちらを読むかの順番
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	ISBN で書誌を読むと決めた後の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_code != ""	branch	ISBN が無いときに JP-eコードを使う業務の判断。#227 で移す
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_code != ""	nesting	項目ごとの繰り返しの中で書誌の読み先を選ぶ位置。#227 で判断ごと移す
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	thumbnail(item.jp_e_code)	pingpong	convert_to_entry_item が返した jp_e_code から URL を作るだけで、次に読むものは変えない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	branch	書誌のキャッシュがあれば読み、無ければ NDL に問い合わせる。どちらを読むかの順番
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	JP-eコードで書誌を読むと決めた後の位置
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            summary=item.summary,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            thumbnail_link=thumbnail_link,\n            published=item.published or utcnow,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.published or utcnow	branch	日時の無い項目を今日とみなす業務の判断。#227 で移す。今は convert_to_entry_item が先に失敗するので通らない
+src/event_sourcing/workflows.py	masterdata	rss_sig = last_build_date.strftime	anchor	結合マスタデータのファイル名。GCS に置く形式なので shell に置く
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob is None	branch	直前の行で name を読んでいて、put_combined_json_file は None を返さないので、真にならない。#227 で消す
+src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(result_blob.name, broadcasted_at)	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
+src/event_sourcing/workflows.py	productionRun	def exec_run_agent_and_tts_workflow	anchor	制作実行の入口。読み込み、LLM、音声の合成、保存の順番を決める
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	masterdata_blob_path == ""	branch	空のパスで結合マスタデータを読みに行かないための入力検査
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date is not None	branch	exec_date は省略できる引数で、あるときだけ検査する
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date.tzinfo is None	nesting	省略できる exec_date が渡されたときだけ行う検査の位置
+src/event_sourcing/workflows.py	broadcastDay	exec_date_jst = datetime.now(JST)	anchor	現在時刻を読むので shell に置く。指定が無ければ今日にする判断は #227 で移す
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date is not None	branch	番組対象日の指定が無ければ今日にする業務の判断。#227 で移す
+src/event_sourcing/workflows.py	noItemsDay	if len(current) == 0:	anchor	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	len(current) == 0	branch	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	convert_to_book_prompt(mst_book, idx + 1, ng_word_list)	pingpong	本ごとの繰り返しで、間にある I/O は未対応の値の警告ログだけ。次に読むものは変えない
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	extract_script_block(result)	pingpong	LLM の応答から台本を取り出す。応答はプロンプトを送った後にしか得られない
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	script is None	branch	応答に台本が無ければ、保存と音声の合成をせずに制作を止める
+src/event_sourcing/workflows.py	showScript	script_blob = put_tts_script_file(radio_show_id, script)	anchor	番組台本を GCS に保存する I/O
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	recorded is None	branch	音声の合成の応答が無ければ、保存と公開をせずに制作を止める
+src/event_sourcing/workflows.py	productionHalt	raise ValueError("recorded が取得できませんでした。")	anchor	音声の合成の失敗を例外で伝える。main.py が 500 を返し、Pub/Sub が再配信する
+src/event_sourcing/workflows.py	showAudio	audio_blob = put_tts_audio_file(radio_show_id, bs)	anchor	番組音声を GCS に保存する I/O
+src/event_sourcing/workflows.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
+src/llm/agent.py	<module>	os.getenv("CI") == "true"	branch	CI では、外部の計測サービス（weave と Laminar）に接続しない
+src/llm/agent.py	call_agent_with_dataset	"<think>" not in result	branch	考えた跡の無い応答は作り直すという業務の判断の一部。#227 で移す
+src/llm/agent.py	call_agent_with_dataset	"<script>" not in result	branch	台本の無い応答は作り直すという業務の判断の一部。#227 で移す
+src/llm/agent.py	call_agent_with_dataset	isinstance(result, str) and "<think>" not in result	branch	文字列の応答だけを調べる。どちらのタグも無い応答を作り直す判断は #227 で移す
+src/llm/agent.py	call_agent_with_dataset	isinstance(result, str) and "<think>" not in result and "<script>" not in result	branch	どちらのタグも無い応答は作り直すという業務の判断。#227 で移す
+src/llm/gemini_model.py	generate	response_format is not None	branch	smolagents が渡しうる response_format に、この adapter は対応していない。黙って無視せずに断る
+src/llm/gemini_model.py	generate	unknown	branch	この adapter が受け付ける追加の引数は tool_choice だけ。ほかは黙って無視せずに断る
+src/llm/gemini_model.py	generate	tool_choice not in modes	branch	Gemini の mode に置き換えられる値は、required、auto、none の 3 つだけ
+src/llm/gemini_model.py	generate	not isinstance(tool_choice, str)	branch	smolagents の tool_choice は dict もありうる型で、dict は Gemini の mode に置き換えられない
+src/llm/gemini_model.py	generate	not isinstance(tool_choice, str) or tool_choice not in modes	branch	Gemini の mode に置き換えられない tool_choice を断る
+src/llm/gemini_model.py	generate	isinstance(message, dict)	branch	smolagents は、メッセージを dict と ChatMessage のどちらでも渡す
+src/llm/gemini_model.py	generate	isinstance(message, dict)	branch	smolagents は、メッセージを dict と ChatMessage のどちらでも渡す
+src/llm/gemini_model.py	generate	isinstance(content, str)	branch	文字列の content を、部品の一覧にそろえる。None など、ほかの型は直後の検査で断る
+src/llm/gemini_model.py	generate	isinstance(content, str)	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	not isinstance(content, list)	branch	content が部品の一覧でなければ、Gemini の Part に置き換えられない
+src/llm/gemini_model.py	generate	not isinstance(content, list) or any(\n                not isinstance(part, dict) or part.get("type") != "text"\n                for part in content\n            )	branch	この adapter が送れるのは文字の部品だけなので、画像などを黙って落とさずに断る
+src/llm/gemini_model.py	generate	not isinstance(content, list) or any(\n                not isinstance(part, dict) or part.get("type") != "text"\n                for part in content\n            )	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	not isinstance(part, dict)	branch	部品が dict でなければ、type を読めない
+src/llm/gemini_model.py	generate	part.get("type") != "text"	branch	文字でない部品は、この adapter では Gemini の Part に置き換えられない
+src/llm/gemini_model.py	generate	not isinstance(part, dict) or part.get("type") != "text"	branch	部品が文字の dict であることを 1 つずつ確かめる
+src/llm/gemini_model.py	generate	isinstance(content, str)	branch	get_clean_message_list に渡す content は必ず一覧なので、いまは真にならない。#227 で消す
+src/llm/gemini_model.py	generate	isinstance(content, str)	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	part.get("type") != "text"	branch	文字でない部品は、この adapter では Gemini の Part に置き換えられない
+src/llm/gemini_model.py	generate	any(part.get("type") != "text" for part in content)	branch	smolagents が部品をまとめた後の結果を、送る前にもう一度確かめる
+src/llm/gemini_model.py	generate	any(part.get("type") != "text" for part in content)	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	role == "system"	branch	Gemini は、system の文を会話ではなく system_instruction で受け取る
+src/llm/gemini_model.py	generate	role == "system"	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	role in ("user", "assistant")	branch	Gemini の会話に入れられるのは、利用者とモデルの発言だけ
+src/llm/gemini_model.py	generate	role in ("user", "assistant")	nesting	メッセージごとの繰り返しの中の位置
+src/llm/gemini_model.py	generate	role == "assistant"	branch	smolagents の assistant は、Gemini では model と呼ぶ
+src/llm/gemini_model.py	generate	instructions	branch	system の文が無いときは、空の文字列でなく None を渡す
+src/llm/gemini_model.py	generate	tools_to_call_from	branch	ツールが渡されたときだけ、Gemini に関数の宣言を付ける
+src/llm/gemini_model.py	generate	not response.candidates	branch	遮断された応答では、Gemini の candidates が空になりうる
+src/llm/gemini_model.py	generate	not response.candidates[0].content	branch	遮断された応答では、Gemini の content が None になりうる
+src/llm/gemini_model.py	generate	not response.candidates or not response.candidates[0].content	branch	中身の無い応答を、空の文章として扱わずに失敗にする
+src/llm/gemini_model.py	generate	response.candidates[0].content.parts or []	branch	Gemini の SDK の parts は None もありうる型
+src/llm/gemini_model.py	generate	not part.thought	branch	Gemini の考えた跡の部品は、応答の本文に含めない
+src/llm/gemini_model.py	generate	part.text and not part.thought	branch	Gemini の部品のうち、本文の文字だけをつなぐ
+src/llm/gemini_model.py	generate	part.function_call.id or uuid4().hex	branch	Gemini の関数呼び出しの id は None もありうる型で、smolagents には id が要る
+src/llm/gemini_model.py	generate	part.function_call.args or {}	branch	Gemini の関数呼び出しの args は None もありうる型
+src/llm/gemini_model.py	generate	part.function_call is not None	branch	Gemini の部品のうち、関数呼び出しだけを取り出す
+src/llm/gemini_model.py	generate	not text	branch	関数呼び出しだけの応答では、本文が空になる
+src/llm/gemini_model.py	generate	not calls	branch	本文だけの応答では、関数呼び出しが無い
+src/llm/gemini_model.py	generate	not text and not calls	branch	本文も関数呼び出しも無い応答には使える中身が無いので、失敗にする
+src/llm/gemini_model.py	generate	text or None	branch	smolagents の ChatMessage は、本文が無いことを None で表す
+src/llm/gemini_model.py	generate	calls or None	branch	smolagents の ChatMessage は、関数呼び出しが無いことを None で表す
+src/llm/gemini_model.py	generate	usage.prompt_token_count or 0	branch	Gemini の SDK のトークン数は None もありうる型
+src/llm/gemini_model.py	generate	usage.candidates_token_count or 0	branch	Gemini の SDK のトークン数は None もありうる型
+src/llm/gemini_model.py	generate	usage.thoughts_token_count or 0	branch	Gemini の SDK のトークン数は None もありうる型
+src/llm/gemini_model.py	generate	usage	branch	Gemini の SDK の usage_metadata は None もありうる型
+src/main.py	userDoc	async def add_user(request: Request):	anchor	Eventarc が送る利用者文書の作成イベントを受ける入口。作成済みの扱いは #227 で移す
+src/main.py	add_user	"/" not in document	branch	Eventarc の document は collection/id の形。区切りが無いものは読めない
+src/main.py	add_user	document.count("/") != 1	branch	Eventarc の document は collection/id の形。子コレクションの文書は対象外
+src/main.py	add_user	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
+src/main.py	add_user	not utils.is_valid_uuid(user_id)	branch	id は UUID で作る決まり。違うものは Firestore を読まずに 400 を返す
+src/main.py	add_user	not user.exists	branch	文書が無いことを、HTTP の 404 で返す
+src/main.py	add_user	user.get("status") == "created"	branch	作成済みの利用者を作り直さない業務の判断。#227 で移す
+src/main.py	add_radio_show	"/" not in document	branch	Eventarc の document は collection/id の形。区切りが無いものは読めない
+src/main.py	add_radio_show	document.count("/") != 1	branch	Eventarc の document は collection/id の形。子コレクションの文書は対象外
+src/main.py	add_radio_show	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
+src/main.py	add_radio_show	not utils.is_valid_uuid(radio_show_id)	branch	id は UUID で作る決まり。違うものは Firestore を読まずに 400 を返す
+src/main.py	add_radio_show	not utils.is_valid_uuid(radio_show_id)\n            or radio_shows != entity_radio_show.RadioShow.__collection__	branch	番組文書でないイベントには、Firestore を読まずに 400 を返す
+src/main.py	add_radio_show	radio_shows != entity_radio_show.RadioShow.__collection__	branch	この入口が扱うのは radio_shows の文書だけ
+src/main.py	add_radio_show	doc is None	branch	文書が無いことを、HTTP の 404 で返す
+src/main.py	productionRun	if doc.status == "created":	anchor	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
+src/main.py	add_radio_show	doc.status == "created"	branch	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
+src/main.py	productionRun	workflows.exec_run_agent_and_tts_workflow(	anchor	制作実行を起動する呼び出し。HTTP の要求を受けた入口なので shell に置く
+src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}")	anchor	制作の失敗を 500 で返す入口。Pub/Sub は成功でない応答を再配信する
+src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の要求の種類。Cloud Scheduler との約束の値なので入口に置く
+src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い
+src/main.py	staffRerun	class DataForLatestAll(BaseModel)	anchor	/async_task の本文の形。過去日の指定を受け取る入口
+src/main.py	async_task	body.kind == KIND_LATEST_ALL	branch	要求の種類ごとに、起動する処理を選ぶ
+src/main.py	async_task	body.data	branch	本文の data は省略できる
+src/main.py	async_task	body.data	nesting	latest_all の要求のときだけ、data を読む
+src/main.py	async_task	d.broadcasted_at	branch	broadcasted_at は省略できる
+src/main.py	async_task	d.broadcasted_at	nesting	data があるときだけ、broadcasted_at を読む
+src/main.py	async_task	dt.tzinfo is None	branch	タイムゾーンの無い broadcasted_at を UTC とみなす業務の判断。#227 で移す
+src/main.py	async_task	dt.tzinfo is None	nesting	broadcasted_at を UTC に直す規則の位置。#227 で規則ごと移す
+src/main.py	async_task	d.size	branch	件数の指定が無いか 0 なら既定値の 300 を使う業務の判断。#227 で移す
+src/main.py	async_task	d.size	nesting	件数の既定値を決める規則の位置。#227 で規則ごと移す
+src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	branch	要求の種類ごとに、起動する処理を選ぶ。この種類の処理はまだ無い
+src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	nesting	latest_all でない要求の種類を分ける位置
+src/main.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番の uvicorn は import するだけで通らない
+src/tts/google.py	showAudio	VOICE_NAME = "ja-JP-Neural2-B"	anchor	音声の合成に渡す声の名前。Cloud Text-to-Speech の設定なので adapter に置く
+src/tts/google.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
+src/utils.py	is_intraday	date_a.date() == date_b.date()	branch	同じ日かを比べる関数。呼び出し元が無いので #227 で消す
+src/utils.py	is_consecutive_days	date_a.date() == date_b.date() + timedelta(days=1)	branch	翌日かを比べる関数。呼び出し元が無いので #227 で消す

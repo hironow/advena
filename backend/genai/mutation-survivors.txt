@@ -1,0 +1,7 @@
+# mutation-sweep の一覧。1 行が、どのテストでも捕まえられない変異 1 つ:
+# file<TAB>declaration<TAB>expression<TAB>flip<TAB>reason
+# 変えても戻り値が同じになる変異だけを、その理由と一緒に書く。
+ndl_search.py	latest_all	size < 1	< -> <=	ちょうど 1 のとき、変異は 1 を 1 に直すだけで、URL は同じ
+ndl_search.py	latest_all	size > 1000	> -> >=	ちょうど 1000 のとき、変異は 1000 を 1000 に直すだけで、URL は同じ
+ndl_search.py	latest_with_keywords	size < 1	< -> <=	ちょうど 1 のとき、変異は 1 を 1 に直すだけで、URL は同じ
+ndl_search.py	latest_with_keywords	size > 1000	> -> >=	ちょうど 1000 のとき、変異は 1000 を 1000 に直すだけで、URL は同じ

@@ -2,10 +2,10 @@ VP := env("VP", "vp")
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-check: check-fast glossary::check
+check: check-fast mutation-sweep glossary::check
 
-# Everything but the proofs and the model checks, which take minutes. `tbd land` runs it before each push.
-check-fast: check-test-types lint-workflows frontend-install backend-install frontend-format backend-format frontend-test backend-test glossary::anchor-check
+# Everything but the mutation sweep, the proofs and the model checks, which take minutes. `tbd land` runs it before each push.
+check-fast: check-test-types lint-workflows frontend-install backend-install frontend-format backend-format frontend-test backend-test glossary::anchor-check core-shell-gate
 
 # Seconds that each job of a workflow waited and ran, at p50 and p95: `just ci-times tbd-queue.yaml`
 ci-times workflow runs="150":
@@ -34,6 +34,36 @@ frontend-test:
 
 backend-test:
     cd backend/genai && CI=true GOOGLE_CLOUD_PROJECT=test-project uv run --frozen --python 3.14 pytest --log-cli-level=INFO
+
+# The commit of github.com/hironow/skills that both gate tools are built from
+skills_commit := "88cb7a9d759d3bc70497332293c254f6fcb4c66a"
+
+# src/domain stays pure, and each decision left in the shell has its reason in shell-decisions.txt.
+# A module outside these paths is not checked: add its -shell when src.main starts to import it.
+# The core may import zoneinfo: it only reads the fixed table of time zones.
+# The tool does not see datetime.today(), date.today() and datetime.utcnow() in the core: look for them in review.
+core-shell-gate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    anchors="$(mktemp)"
+    trap 'rm -f "$anchors"' EXIT
+    (cd glossary && lake exe claims anchors) > "$anchors"
+    cd backend/genai
+    go run github.com/hironow/skills/core-shell-gate/assets/core-shell-gate@{{skills_commit}} \
+      -lang python -module . -core src/domain \
+      -shell src/main.py -shell src/event_sourcing/workflows.py -shell src/event_sourcing/entity \
+      -shell src/blob -shell src/database -shell src/book/feed.py -shell src/book/oai_pmh.py \
+      -shell src/llm -shell src/tts -shell src/logger -shell src/utils.py \
+      -allow-import collections.abc -allow-import datetime -allow-import pydantic \
+      -allow-import re -allow-import urllib.parse -allow-import zoneinfo \
+      -glossary-anchors "$anchors" -decisions shell-decisions.txt
+
+# A test in tests/domain notices each flipped decision of src/domain; mutation-survivors.txt says why the rest cannot be noticed.
+mutation-sweep:
+    cd backend/genai && CI=true GOOGLE_CLOUD_PROJECT=test-project \
+      go run github.com/hironow/skills/mutation-sweep/assets/mutation-sweep@{{skills_commit}} \
+      -lang python -uv "$(command -v uv)" -module . -package src/domain -tests tests/domain \
+      -survivors mutation-survivors.txt -workers "$(( ({{num_cpus()}} + 1) / 2 ))"
 
 install-json2ts:
     bun install -g json-schema-to-typescript
