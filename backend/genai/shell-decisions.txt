@@ -23,19 +23,7 @@ src/blob/storage.py	put_combined_json_file	signature == "" or json_str == ""	bra
 src/blob/storage.py	get_closest_cached_oai_pmh_file	prefix_dir == ""	branch	空の prefix_dir では、ISBN と JP-eコードのどちらの置き場を探すか決まらない
 src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == ""	branch	空の target_isbn では、置き場のすべてのファイルが検索に当たり、別の本の書誌を返してしまう
 src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == "" or prefix_dir == ""	branch	どちらかが空なら、GCS を検索する前に止める
-src/blob/storage.py	get_closest_cached_oai_pmh_file	not blobs	branch	GCS の一覧が空なら、キャッシュ無しとして None を返す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	branch	一覧の最初のファイルを、比べる相手として置く。最新の 1 つを選ぶ判断は #227 で移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
-src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None and newest_blob.time_created is not None	branch	両方の作成日時があるときだけ比べられる
-src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created is not None and newest_blob.time_created is not None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created > newest_blob.time_created	branch	キャッシュは最新の 1 つを使うという業務の判断。#227 で移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	blob.time_created > newest_blob.time_created	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob is None	branch	空の一覧は先に除いたので真にならない。newest_blob の型から None を外すためにある
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None	branch	作成日時が None なら日数を数えられない。その書誌を期限内とみなす扱いは #227 で移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	newest_blob.time_created is not None\n        and get_diff_days(utcnow, newest_blob.time_created) > 7	branch	書誌のキャッシュを 7 日まで有効とする業務の判断。#227 で移す
-src/blob/storage.py	get_closest_cached_oai_pmh_file	get_diff_days(utcnow, newest_blob.time_created) > 7	branch	書誌のキャッシュを 7 日まで有効とする業務の判断。#227 で移す
+src/blob/storage.py	get_closest_cached_oai_pmh_file	newest is None	branch	使えるキャッシュが無いことを、呼び出し元に None で伝える。どれを使えるかは domain/bib_metadata.py が決める
 src/blob/storage.py	get_json_file	blob_path == ""	branch	空のパスで GCS を呼ばないための入力検査
 src/book/feed.py	releaseDate	ISSUED = "{http://purl.org/dc/terms/}issued"	anchor	NDL の応答の XML の要素名。外部の形式なので adapter に置く。発売日とみなすかは domain/feed_item.py が決める
 src/book/feed.py	ndlFeed	httpx.get(url, timeout=300)	anchor	NDL の RSS を HTTP で取る I/O そのもの
@@ -127,14 +115,11 @@ src/event_sourcing/workflows.py	broadcastDay	read_feed(fetch_rss(released_on(day
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	released_on(day)	pingpong	その日の番組が無いと Firestore で確かめてから、NDL に問い合わせる。URL は番組対象日だけで決まる
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	hits > len(found)	branch	応答に入りきらなかった項目があることをログに残す。処理は変えない
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	books_released_on(found, day, size)	pingpong	紹介する本は、NDL の応答を読んだ後にしか選べない。選ばれた本が、次に読む書誌を決める
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.isbn != ""	branch	ISBN があれば JP-eコードより先に使う業務の判断。#227 で移す
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.isbn != ""	nesting	項目ごとの繰り返しの中で書誌の読み先を選ぶ位置。#227 で判断ごと移す
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	branch	書誌のキャッシュがあれば読み、無ければ NDL に問い合わせる。どちらを読むかの順番
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	ISBN で書誌を読むと決めた後の位置
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_code != ""	branch	ISBN が無いときに JP-eコードを使う業務の判断。#227 で移す
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_code != ""	nesting	項目ごとの繰り返しの中で書誌の読み先を選ぶ位置。#227 で判断ごと移す
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	branch	書誌のキャッシュがあれば読み、無ければ NDL に問い合わせる。どちらを読むかの順番
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	JP-eコードで書誌を読むと決めた後の位置
+src/event_sourcing/workflows.py	_read_bib_metadata	cached is not None	branch	キャッシュがあれば、NDL に問い合わせない。使えるかどうかは domain/bib_metadata.py が決める
+src/event_sourcing/workflows.py	_read_bib_metadata	code.kind	switch	番号の種類ごとに、NDL への問い合わせとキャッシュの置き場所を選ぶ。どの番号を使うかは domain/bib_metadata.py が決める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	bib_code(item)	pingpong	この結果の番号で、次に読む書誌が決まる。ほかの項目で読む書誌は、この結果では変わらない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	code is None	branch	番号の無い項目では、読む書誌が無い。書誌の無い本として続ける
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	code is None	nesting	項目ごとの繰り返しの中の位置
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            released=day,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
 src/event_sourcing/workflows.py	masterdata	masterdata_name = f"{day}_{new_id()}"	anchor	結合マスタデータのファイル名。乱数を使うので shell に置く
 src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する

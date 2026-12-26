@@ -36,8 +36,3 @@ def get_tz(iso_format: str) -> tzinfo | None:
     NOTE: 末尾が 'Z' の場合は UTC として解釈しない
     """
     return datetime.fromisoformat(iso_format).tzinfo
-
-
-def get_diff_days(date_a: datetime, date_b: datetime) -> int:
-    """指定引数AはBの何日後か"""
-    return (date_a.date() - date_b.date()).days

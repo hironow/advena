@@ -18,6 +18,8 @@
 | 発売日 | `releaseDate` | `backend/genai/src/book/feed.py` | あってはならない: `pubDate` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_isbn` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_jp_e_code` |
+| 書誌メタデータ | `bibMetadata` | `backend/genai/src/domain/bib_metadata.py` | `def bib_code(` |
+| 書誌メタデータ | `bibMetadata` | `backend/genai/src/domain/bib_metadata.py` | `def newest_usable_cache(` |
 | 書影 | `coverImage` | `backend/genai/src/event_sourcing/entity/radio_show.py` | あってはならない: `thumbnail_url` |
 | 書影 | `coverImage` | `frontend/web/components/shelf/Bookshelf.tsx` | あってはならない: `thumbnail_url` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/domain/feed_item.py` | `def books_released_on(` |

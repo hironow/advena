@@ -18,6 +18,7 @@ from src.blob.storage import (
 )
 from src.book.feed import fetch_rss, read_feed
 from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
+from src.domain.bib_metadata import BibCode, bib_code
 from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import MstBook
 from src.domain.feed_item import books_released_on
@@ -48,6 +49,26 @@ class MstBooks(RootModel[dict[str, MstBook]]):
         return len(self.root)
 
 
+def _read_bib_metadata(code: BibCode) -> dict[str, Any]:
+    match code.kind:
+        case "isbn":
+            cache_dir, fetch = ISBN_DIR, get_metadata_by_isbn
+        case "jp_e_code":
+            cache_dir, fetch = JP_E_CODE_DIR, get_metadata_by_jp_e_code
+
+    cached = get_closest_cached_oai_pmh_file(code.value, cache_dir)
+    if cached is not None:
+        logger.info(f"キャッシュから {code} の書誌を取得しました。")
+        return json.loads(cached.read().decode("utf-8"))
+
+    metadata = fetch(code.value)
+    blob = put_oai_pmh_json(
+        code.value, cache_dir, json.dumps(metadata, ensure_ascii=False, indent=2)
+    )
+    logger.info(f"{code} の書誌を {blob.public_url} にキャッシュしました。")
+    return metadata
+
+
 def exec_fetch_rss_and_oai_pmh_workflow(
     size: int, broadcasted_at: datetime | None = None
 ) -> None:
@@ -76,42 +97,12 @@ def exec_fetch_rss_and_oai_pmh_workflow(
     # keyはlink
     mst_map: dict[str, MstBook] = {}
     for item in items:
-        # oai_pmh から書誌情報を取得する
         metadata: dict[str, Any] = {}
-        if item.isbn != "":
-            cached_metadata = get_closest_cached_oai_pmh_file(item.isbn, ISBN_DIR)
-            if cached_metadata is None:
-                metadata = get_metadata_by_isbn(item.isbn)
-                # cacheする
-                metadata_json_str = json.dumps(metadata, ensure_ascii=False, indent=2)
-                cashed_url = put_oai_pmh_json(
-                    item.isbn,
-                    ISBN_DIR,
-                    metadata_json_str,
-                ).public_url
-                logger.info(f"isbn metadata を {cashed_url} にキャッシュしました")
-            else:
-                metadata = json.loads(cached_metadata.read().decode("utf-8"))
-                logger.info("キャッシュからisbn metadataを取得しました。")
-        elif item.jp_e_code != "":
-            cached_metadata = get_closest_cached_oai_pmh_file(
-                item.jp_e_code, JP_E_CODE_DIR
-            )
-            if cached_metadata is None:
-                metadata = get_metadata_by_jp_e_code(item.jp_e_code)
-                # cacheする
-                metadata_json_str = json.dumps(metadata, ensure_ascii=False, indent=2)
-                cached_url = put_oai_pmh_json(
-                    item.jp_e_code,
-                    JP_E_CODE_DIR,
-                    metadata_json_str,
-                ).public_url
-                logger.info(f"jp_e_code metadata {cached_url} にキャッシュしました")
-            else:
-                metadata = json.loads(cached_metadata.read().decode("utf-8"))
-                logger.info("キャッシュからjp_e_code metadataを取得しました。")
-        else:
+        code = bib_code(item)
+        if code is None:
             logger.error(f"isbn または jp_e_code が取得できませんでした。: {item}")
+        else:
+            metadata = _read_bib_metadata(code)
 
         # mapに格納
         mst_map[item.link] = MstBook(

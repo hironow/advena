@@ -1,3 +1,4 @@
+import io
 import json
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
@@ -213,3 +214,47 @@ def test_hits_that_the_ndl_did_not_return_are_logged(
 
     warnings = [r.message for r in caplog.records if r.levelname == "WARNING"]
     assert warnings == (["NDL は 2 件のうち 1 件だけを返しました。"] if warned else [])
+
+
+@pytest.mark.parametrize(
+    ("code", "cache_dir"), [("9784046608730", "isbn"), ("0" * 20, "jp_e_code")]
+)
+@pytest.mark.parametrize("is_cached", [True, False])
+def test_a_collection_asks_the_ndl_only_for_metadata_that_is_not_cached(
+    monkeypatch: pytest.MonkeyPatch,
+    masterdata: list[str],
+    code: str,
+    cache_dir: str,
+    is_cached: bool,
+) -> None:
+    link = f"https://ndlsearch.ndl.go.jp/books/R100000137-I{code}"
+    answer = _search_result(["2026-12-27"]).replace(f"{LINK}0", link)
+    monkeypatch.setattr(workflows, "fetch_rss", lambda url: answer)
+    cached = {(code, cache_dir): b'{"from": "cache"}'} if is_cached else {}
+    monkeypatch.setattr(
+        workflows,
+        "get_closest_cached_oai_pmh_file",
+        lambda *key: io.BytesIO(cached[key]) if key in cached else None,
+    )
+    for kind in ("isbn", "jp_e_code"):
+        monkeypatch.setattr(
+            workflows,
+            f"get_metadata_by_{kind}",
+            lambda asked, kind=kind: {"from": f"NDL {kind} {asked}"},
+        )
+    stored: list[tuple[str, ...]] = []
+
+    def _put(*args: str) -> SimpleNamespace:
+        stored.append(args)
+        return SimpleNamespace(public_url="http://example.com/stored")
+
+    monkeypatch.setattr(workflows, "put_oai_pmh_json", _put)
+
+    _collect()
+
+    from_ndl = {"from": f"NDL {cache_dir} {code}"}
+    metadata = json.loads(masterdata[0])[link]["metadata"]
+    assert metadata == ({"from": "cache"} if is_cached else from_ndl)
+    assert [(key, where, json.loads(body)) for key, where, body in stored] == (
+        [] if is_cached else [(code, cache_dir, from_ndl)]
+    )

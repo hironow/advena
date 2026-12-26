@@ -4,8 +4,9 @@ from typing import Any, BinaryIO
 
 from google.cloud import storage as gcs
 
+from src.domain.bib_metadata import newest_usable_cache
 from src.logger import logger
-from src.utils import get_diff_days, get_now
+from src.utils import get_now
 
 # 環境変数から GCP プロジェクトとバケット名を取得
 gcp_project = os.getenv("GOOGLE_CLOUD_PROJECT", "")
@@ -180,7 +181,6 @@ def get_closest_cached_oai_pmh_file(
 
     bucket = _get_bucket()
     prefix_base = f"{OAI_PMH_RAW_DIR}/{prefix_dir}"
-    # ソートはできないので、同じものを取得してから、作成日チェックして、7日以内のものを取得する
     # ex: "private/oai_pmh/isbn/9784621310328"
     search_prefix = prefix_base + "/" + target_isbn
 
@@ -191,31 +191,12 @@ def get_closest_cached_oai_pmh_file(
             max_results=10,
         )
     )
-    if not blobs:
-        logger.info("No cached OAI-PMH files found.")
+    newest = newest_usable_cache([blob.time_created for blob in blobs], get_now())
+    if newest is None:
+        logger.info("No usable cached OAI-PMH file found.")
         return None
 
-    # 7日以内を有効なキャッシュとする
-    utcnow = get_now()
-    newest_blob: gcs.Blob | None = None
-    for blob in blobs:
-        logger.info(f"blob name: {blob.name}")
-        if newest_blob is None:
-            newest_blob = blob
-        elif blob.time_created is not None and newest_blob.time_created is not None:
-            if blob.time_created > newest_blob.time_created:
-                newest_blob = blob
-    if newest_blob is None:
-        logger.info("No cached OAI-PMH files found.")
-        return None
-
-    if (
-        newest_blob.time_created is not None
-        and get_diff_days(utcnow, newest_blob.time_created) > 7
-    ):
-        logger.info("Cached OAI-PMH file is too old.")
-        return None
-
+    newest_blob = blobs[newest]
     logger.info(f"Found closest cached OAI-PMH file: {newest_blob.name}")
 
     bs = io.BytesIO()
