@@ -21,7 +21,7 @@
 | 制作待ち | `showCreating` | production | 番組文書の status が creating の状態。収集実行が作ってから、最初の制作実行が制作権を取るまで。一覧には出ない | 番組文書 |  |
 | 文書作成イベント | `docCreatedEvent` | delivery | Firestore の文書作成を Eventarc が Pub/Sub の push で /add_radio_show に届けるもの。少なくとも 1 回届き、重複も遅延もある。アプリは届くのを止められない。購読の ack 期限は 300 秒（scripts の設定値。本番の実設定は確かめていない） | 番組文書 |  |
 | 再配信 | `redelivery` | delivery | 応答が成功でないか、ack 期限（300 秒）までに返らないとき、Pub/Sub が同じイベントをもう一度届けること。間隔は 300〜600 秒（scripts の設定値）。前の制作実行がまだ動いていても再配信は起きる | 文書作成イベント |  |
-| 配信打ち切り | `deadLetter` | delivery | 再配信が上限回数に達したイベントを dead letter トピックに移すこと。上限回数は scripts で指定しておらず Pub/Sub の既定値に従う。dead letter の購読は手動で作るとされ、番組文書の状態を変える処理はない | 再配信 |  |
+| 配信打ち切り | `deadLetter` | delivery | 再配信が上限回数に達したイベントを dead letter トピックに移すこと。上限回数は scripts で指定しておらず Pub/Sub の既定値に従う。dead letter の購読は手動で作るとされる。打ち切られた番組は、次の収集の始めの回収処理が failed にする | 再配信 |  |
 | 番組台本 | `showScript` | production | LLM の応答の <script> ブロックにある読み上げ文。public/radio_show_script/{番組文書の ID}_{UUID}.txt に保存し、公開 URL で配る。ファイル名は制作実行ごとに変わるので、前の制作実行のファイルを上書きせず、日付から URL を推測できない | 番組文書 |  |
 | 番組音声 | `showAudio` | production | 番組台本を Cloud Text-to-Speech（ja-JP-Neural2-B、MP3）で読み上げた音声。public/radio_show_audio/{番組文書の ID}_{UUID}.mp3 に保存する。UUID は同じ制作実行の番組台本と同じ | 番組台本 |  |
 | 制作実行 | `productionRun` | production | 文書作成イベント 1 回分の処理。/add_radio_show が制作権を取り、番組対象日の項目を選び、LLM で台本を作って保存し、音声を作って保存し、公開する。番組が終わっていれば 204 で、別の制作実行が制作権を持っていれば 409 で終える（409 は再配信される）。例外で止まれば制作権を返して 500 を返す。制作の間に制作権を失っていれば、番組を変えずに 409 を返す。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する | 文書作成イベント, 番組文書, 番組対象日, 番組台本, 番組音声 |  |

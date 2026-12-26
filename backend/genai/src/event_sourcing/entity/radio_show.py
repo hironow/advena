@@ -351,6 +351,38 @@ def skip(radio_show_id: str, held_generation: int) -> bool:
     return _end_production(radio_show_id, held_generation, {"status": "skipped"})
 
 
+def unfinished_ids() -> list[str]:
+    """まだ終わっていないラジオショーの ID。"""
+    shows = (
+        db.collection(RadioShow.__collection__)
+        .where("status", "in", list(show_production.UNFINISHED_STATUSES))
+        .stream()
+    )
+    return [show.id for show in shows]
+
+
+@transactional
+def _fail_in_transaction(
+    transaction: Transaction, doc_ref: DocumentReference, now: datetime
+) -> bool:
+    snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
+    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    if not show_production.is_abandoned(
+        show.status, show.created_at, show.lease_expires_at, now
+    ):
+        return False
+    transaction.update(
+        doc_ref, {"status": "failed", "lease_expires_at": None, "updated_at": now}
+    )
+    return True
+
+
+def fail_if_abandoned(radio_show_id: str, now: datetime) -> bool:
+    """もう誰も制作しないラジオショーなら failed にする。したかどうかを返す。"""
+    doc_ref = db.collection(RadioShow.__collection__).document(radio_show_id)
+    return _fail_in_transaction(db.transaction(), doc_ref, now)
+
+
 def publish(
     radio_show_id: str,
     held_generation: int,

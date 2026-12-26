@@ -97,6 +97,8 @@ src/event_sourcing/entity/radio_show.py	productionRight	def _end_in_transaction(
 src/event_sourcing/entity/radio_show.py	_end_in_transaction	not snapshot.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる。制作の間に運用者が消した番組には書き込まない
 src/event_sourcing/entity/radio_show.py	_end_in_transaction	not show_production.may_finish(show.status, show.generation, held_generation)	branch	制作を終えてよいかは domain/show_production.py が決め、ここは同じトランザクションの中でその答えに従う
 src/event_sourcing/entity/radio_show.py	showSkipped	{"status": "skipped"}	anchor	紹介する本が無い日として終えるときに保存する状態。値は固定で、判断は無い
+src/event_sourcing/entity/radio_show.py	_fail_in_transaction	not show_production.is_abandoned(\n        show.status, show.created_at, show.lease_expires_at, now\n    )	branch	見捨てられた番組かどうかは domain/show_production.py が決め、ここは同じトランザクションの中でその答えに従う
+src/event_sourcing/entity/radio_show.py	showFailed	"status": "failed"	anchor	回収処理が番組を終えるときに保存する状態。値は固定で、判断は無い
 src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開してよいかの判断は domain/show_production.py にある
 src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
 src/event_sourcing/entity/user.py	migrate_from_0_to_1	doc.get("status") == "creating"	branch	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
@@ -164,6 +166,9 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob 
 src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
 src/event_sourcing/workflows.py	radioShow	entity_radio_show.new(day.isoformat(), result_blob.name, show_time)	anchor	番組対象日を文書の ID にする。日付は domain/show_production.py が決め、ここは Firestore の ID の形に直すだけ
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	creating is None	branch	別の収集が先に作ったときは、ログに残して終える。作らない判断は entity のトランザクションの中で済んでいる
+src/event_sourcing/workflows.py	recoveryRun	def exec_recovery_workflow	anchor	回収処理の入口。終わっていない番組を順に読み、1 件ずつ entity に渡す
+src/event_sourcing/workflows.py	exec_recovery_workflow	failed	branch	failed にした番組だけを error のログに残し、運用者が気づけるようにする
+src/event_sourcing/workflows.py	exec_recovery_workflow	failed	nesting	番組ごとの繰り返しの中の位置
 src/event_sourcing/workflows.py	productionRun	def exec_run_agent_and_tts_workflow	anchor	制作実行の入口。読み込み、LLM、音声の合成、保存の順番を決める
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	masterdata_blob_path == ""	branch	空のパスで結合マスタデータを読みに行かないための入力検査
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
@@ -252,6 +257,7 @@ src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の�
 src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い
 src/main.py	staffRerun	class DataForLatestAll(BaseModel)	anchor	/async_task の本文の形。過去日の指定を受け取る入口
 src/main.py	async_task	body.kind == KIND_LATEST_ALL	branch	要求の種類ごとに、起動する処理を選ぶ
+src/main.py	recoveryRun	workflows.exec_recovery_workflow()	anchor	毎日の収集の始めに回収処理を動かす呼び出し。起動の順番だけを決める
 src/main.py	async_task	body.data	branch	本文の data は省略できる
 src/main.py	async_task	body.data	nesting	latest_all の要求のときだけ、data を読む
 src/main.py	async_task	d.broadcasted_at	branch	broadcasted_at は省略できる

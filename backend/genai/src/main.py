@@ -182,6 +182,8 @@ async def async_task(body: AsyncTaskBody):
         # NOTE: Fan-Outパターンで処理を分散するパターンも考えられる
 
         if body.kind == KIND_LATEST_ALL:
+            workflows.exec_recovery_workflow()
+
             broadcasted_at: datetime | None = None
             size: int = 300
             if body.data:

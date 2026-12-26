@@ -68,6 +68,11 @@
 | 制作権 | `productionRight` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _end_in_transaction(` |
 | 制作中 | `showProducing` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "producing"` |
 | skipped | `showSkipped` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `{"status": "skipped"}` |
+| failed | `showFailed` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "failed"` |
+| 回収処理 | `recoveryRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_recovery_workflow` |
+| 回収処理 | `recoveryRun` | `backend/genai/src/main.py` | `workflows.exec_recovery_workflow()` |
+| 回収処理 | `recoveryRun` | `backend/genai/src/domain/show_production.py` | `def is_abandoned(` |
+| 回収処理 | `recoveryRun` | `backend/genai/src/domain/show_production.py` | `RECOVERY_AGE = timedelta(hours=3)` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `過去日の指定をしたいときは datetime で作成時に指定する` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/main.py` | `class DataForLatestAll(BaseModel)` |
 | 聴取者 | `listener` | `frontend/web/auth.ts` | `const isAllowedDomain` |

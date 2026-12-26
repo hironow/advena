@@ -223,6 +223,19 @@ def exec_fetch_rss_and_oai_pmh_workflow(
     return
 
 
+def exec_recovery_workflow() -> None:
+    """もう誰も制作しない番組を failed にする。読めない番組があっても、残りを続ける。"""
+    now = get_now()
+    for radio_show_id in entity_radio_show.unfinished_ids():
+        try:
+            failed = entity_radio_show.fail_if_abandoned(radio_show_id, now)
+        except Exception:
+            logger.error(f"{radio_show_id} の番組を回収できません。", exc_info=True)
+            continue
+        if failed:
+            logger.error(f"{radio_show_id} の番組は制作できず、failed にしました。")
+
+
 def exec_run_agent_and_tts_workflow(
     radio_show_id: str,
     generation: int,
