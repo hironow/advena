@@ -84,3 +84,23 @@ jobs:
 
       - name: Run the gate
         run: just core-shell-gate
+
+  # No setup-go: see core-shell-gate.
+  mutation-sweep:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: ./backend/genai/uv.lock
+
+      - name: Run the sweep
+        run: just backend-install mutation-sweep
