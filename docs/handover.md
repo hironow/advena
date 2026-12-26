@@ -1,6 +1,6 @@
 # Handover
 
-**Last updated:** 2026-12-26 13:55 (JST)
+**Last updated:** 2026-12-26 14:40 (JST)
 **Updated by:** Claude Code セッション 70d7e285-68a1-4c3c-bfec-574e8d5843bb
 
 ## Current State
@@ -10,12 +10,19 @@ trunk は `main` の 1 本で、`develop` は無くなった。PR は無効で�
 理由と影響は `docs/adr/0001-adopt-trunk-based-development.md` にある。
 GitHub の ruleset 4 つは有効で、`tbd-trunk` と `tbd-audit` は success だった（2026-12-26）。
 issue #4、#49、#75 は、2026-12-26 時点の判断で見送りとして閉じた。必要になれば reopen する。
-アプリのコード（`backend/`、`frontend/`、`scripts/`）は変えていない。
+backend の業務の判断のうち、値だけで決まるもの 5 つを `backend/genai/src/domain/` へ移した（#226）。動作は変えていない。
+`frontend/` と `scripts/` は変えていない。
 `docs/intent.md` はまだ無い。
 
 ## In Progress
 
-なし。
+core-shell-gate と mutation-sweep の導入（#226）。3 回に分けて入れる。
+
+- 1 回目: `src/domain` への切り出し。手元で両方のツールを実行し、core の違反は 0、テストで捕まらない変異は等価な 4 件だけだった。
+- 2 回目（未着手）: `justfile` の recipe、`shell-decisions.txt`（255 件に理由を付ける）、`mutation-survivors.txt`、CI の job。`justfile` と `.github/` に触るので、人の `/tbd approve` が要る。
+- 3 回目（未着手）: mutation-sweep の CI での時間を 5 回測り、必須にするかを決める。
+
+shell に残した業務の判断は #227 に一覧がある。
 
 ## Next Actions
 
@@ -28,7 +35,7 @@ issue #4、#49、#75 は、2026-12-26 時点の判断で見送りとして閉じ
    - 直し方の候補: `glossary/docs/production-policy.md` の条項 1。
 3. 書影が表示されないかを画面で確かめる。
    - 手順: `mr f:emulator`、`mr be:dev`、`mr fe:dev` の順に起動し、本棚を開く。
-   - 理由: NDL の書影 API は 2026-03-31 に終了している。URL を作っているのは `backend/genai/src/book/book.py:33`。
+   - 理由: NDL の書影 API は 2026-03-31 に終了している。URL を作っているのは `backend/genai/src/domain/ndl_search.py:33`。
 
 ## Known Risks / Blockers
 
@@ -47,6 +54,13 @@ issue #4、#49、#75 は、2026-12-26 時点の判断で見送りとして閉じ
 - **Build and Push は、新しい起動条件ではまだ動かしていない。**
   - 内容: 手動実行（dev）と `v*` タグ（本番）に変えた。動かすとイメージを push し、保存料がかかる。
   - 緩和: 次に dev イメージが要るときに手動で動かし、結果を確かめる。
+
+- **日付のない項目が RSS に 1 件でもあると、収集全体が止まる。**
+  - 内容: `convert_to_entry_item` が `published_parsed` の無い項目で `TypeError` を出す（実行して確認）。以前からの動作で、#226 では変えていない。
+  - 待ち: その項目を飛ばすか、収集時刻を使うかは持ち主の判断。
+- **backend のイメージは起動しない恐れがある（未確認）。**
+  - 内容: `backend/genai/Dockerfile.prd` と `Dockerfile.dev` は、Python 3.13 で作った環境を `python:3.15.1` のイメージへコピーしている。
+  - 緩和: 次にイメージを作る前に、版をそろえて手元で起動を確かめる。
 
 ## Context the Next Actor Needs
 
