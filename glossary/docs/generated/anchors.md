@@ -10,9 +10,9 @@
 |---|---|---|---|
 | 新着書誌フィード | `ndlFeed` | `backend/genai/src/domain/ndl_search.py` | `def latest_all` |
 | 新着書誌フィード | `ndlFeed` | `backend/genai/src/book/feed.py` | `httpx.get(url, timeout=300)` |
-| フィード項目 | `feedItem` | `backend/genai/src/book/feed.py` | `class FeedEntry(BaseModel)` |
-| フィード項目 | `feedItem` | `backend/genai/src/book/feed.py` | `def convert_to_entry_item` |
-| 項目日時 | `itemDate` | `backend/genai/src/book/feed.py` | `published_parsed = feed.get("published_parsed")` |
+| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `class FeedEntry(BaseModel)` |
+| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `def convert_to_entry_item` |
+| 項目日時 | `itemDate` | `backend/genai/src/domain/feed_item.py` | `published_parsed = feed.get("published_parsed")` |
 | 項目日時 | `itemDate` | `backend/genai/src/event_sourcing/workflows.py` | `future[link] = mst_book` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_isbn` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_jp_e_code` |
