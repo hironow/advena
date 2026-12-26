@@ -18,16 +18,16 @@
 | 番組対象日 | `broadcastDay` | production | その番組で紹介する本を選ぶ JST の日付。収集のときに決まり、過去日の指定があればその日、無ければ収集した日になる。番組文書の ID と broadcasted_at に残るので、制作が遅れても変わらない。broadcasted_at の無い古い番組文書では created_at の日とする。項目日時がこの日付に等しい項目だけを紹介する。一覧は broadcasted_at の順に並ぶ | 項目日時 | 制作実行, 番組文書 |
 | 放送枠 | `broadcastSlot` | publication | 番組対象日 1 日につき 1 本だけ番組を公開できる、という枠。業務上の言明（docs/zenn-article.md「ラジオ番組の提供は1日1回のみです」）による。番組文書の ID が番組対象日で、トランザクションの中で「無ければ作る」ので、同じ日の番組文書は 2 つできない | 番組対象日 |  |
 | 番組文書 | `radioShow` | production | Firestore の radio_shows コレクションの 1 文書。収集実行が status=creating で作り、制作実行が公開する。ID は番組対象日（例: 2026-12-26）。1 日 1 本の決まりを入れる前の版が作った番組文書の ID は UUID | 結合マスタデータ |  |
-| 制作待ち | `showCreating` | production | 番組文書の status が creating の状態。配信を待っている、制作中、該当なしで配信が終わった後、配信が打ち切られた後、の 4 つの状況を区別しない。一覧には出ない | 番組文書 |  |
+| 制作待ち | `showCreating` | production | 番組文書の status が creating の状態。収集実行が作ってから、最初の制作実行が制作権を取るまで。一覧には出ない | 番組文書 |  |
 | 文書作成イベント | `docCreatedEvent` | delivery | Firestore の文書作成を Eventarc が Pub/Sub の push で /add_radio_show に届けるもの。少なくとも 1 回届き、重複も遅延もある。アプリは届くのを止められない。購読の ack 期限は 300 秒（scripts の設定値。本番の実設定は確かめていない） | 番組文書 |  |
 | 再配信 | `redelivery` | delivery | 応答が成功でないか、ack 期限（300 秒）までに返らないとき、Pub/Sub が同じイベントをもう一度届けること。間隔は 300〜600 秒（scripts の設定値）。前の制作実行がまだ動いていても再配信は起きる | 文書作成イベント |  |
 | 配信打ち切り | `deadLetter` | delivery | 再配信が上限回数に達したイベントを dead letter トピックに移すこと。上限回数は scripts で指定しておらず Pub/Sub の既定値に従う。dead letter の購読は手動で作るとされ、番組文書の状態を変える処理はない | 再配信 |  |
 | 番組台本 | `showScript` | production | LLM の応答の <script> ブロックにある読み上げ文。public/radio_show_script/{番組文書の ID}_{UUID}.txt に保存し、公開 URL で配る。ファイル名は制作実行ごとに変わるので、前の制作実行のファイルを上書きせず、日付から URL を推測できない | 番組文書 |  |
 | 番組音声 | `showAudio` | production | 番組台本を Cloud Text-to-Speech（ja-JP-Neural2-B、MP3）で読み上げた音声。public/radio_show_audio/{番組文書の ID}_{UUID}.mp3 に保存する。UUID は同じ制作実行の番組台本と同じ | 番組台本 |  |
-| 制作実行 | `productionRun` | production | 文書作成イベント 1 回分の処理。/add_radio_show が status を読み、created なら 204 で終える。そうでなければ番組対象日の項目を選び、LLM で台本を作って保存し、音声を作って保存し、公開する。status の確認と公開は別々の書き込みで、その間を守る排他はない。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する | 文書作成イベント, 番組文書, 番組対象日, 番組台本, 番組音声 |  |
-| 該当なし | `noItemsDay` | production | 番組対象日に項目日時が一致する項目が 0 件のこと。制作実行はログを残して戻り、/add_radio_show は 204 を返すので配信は成功で終わり、番組文書は制作待ちのまま残る。業務上の言明は「新規出版がない日は提供されません」 | 番組対象日, 制作実行, 制作待ち |  |
+| 制作実行 | `productionRun` | production | 文書作成イベント 1 回分の処理。/add_radio_show が制作権を取り、番組対象日の項目を選び、LLM で台本を作って保存し、音声を作って保存し、公開する。番組が終わっていれば 204 で、別の制作実行が制作権を持っていれば 409 で終える（409 は再配信される）。例外で止まれば制作権を返して 500 を返す。制作の間に制作権を失っていれば、番組を変えずに 409 を返す。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する | 文書作成イベント, 番組文書, 番組対象日, 番組台本, 番組音声 |  |
+| 該当なし | `noItemsDay` | production | 番組対象日に項目日時が一致する項目が 0 件のこと。制作実行は LLM を呼ばずに番組文書を skipped にし、/add_radio_show は 204 を返す。業務上の言明は「新規出版がない日は提供されません」 | 番組対象日, 制作実行 |  |
 | 公開済み番組 | `publishedShow` | publication | status が created の番組文書。番組音声と番組台本の公開 URL、紹介した本、番組対象日を持ち、サインインした全聴取者に一覧で見える。取り下げる手段はコードにない | 番組文書, 番組台本, 番組音声, 番組対象日 |  |
-| 制作の中断 | `productionHalt` | operations | 制作実行が途中で止まること。依存先（Gemini、Cloud Text-to-Speech、GCS）の失敗で例外になって 500 を返す場合と、Cloud Run のリクエストやインスタンスが打ち切られる場合がある。どちらも再配信に回る。止まっている間も、再配信の回数と時刻（番組対象日を制作時刻で決める場合はその日付）は進む | 制作実行, 再配信 |  |
+| 制作の中断 | `productionHalt` | operations | 制作実行が途中で止まること。依存先（Gemini、Cloud Text-to-Speech、GCS）の失敗で例外になって 500 を返す場合と、Cloud Run のリクエストやインスタンスが打ち切られる場合がある。どちらも再配信に回る。例外のときは制作権をすぐ返し、打ち切られたときは制作権の期限が切れるまで取り直せない。止まっている間も、再配信の回数と時刻は進む | 制作実行, 再配信 |  |
 | 制作権 | `productionRight` | production | 1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い | 番組文書 | 制作実行, 再配信 |
 | 制作中 | `showProducing` | production | 番組文書の status が producing の状態。制作実行が制作権を取ってから、公開か skipped か failed になるまで。制作権を返した後や、期限が切れた後も、次の制作実行が取り直すまで producing のまま | 番組文書, 制作権 |  |
 | skipped | `showSkipped` | production | 番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける | 番組文書, 番組対象日 | 該当なし |
@@ -38,7 +38,7 @@
 | 利用者文書 | `userDoc` | account | users コレクションの 1 文書。サインイン時に firebase_uid で探し、無ければトランザクションの中で status=creating、version 0 で作る。/add_user が created にする。Python 側で読み出すときの移行（版 0 から 1）も creating を created に変える | 聴取者 |  |
 | 登録キーワード | `userKeyword` | account | users/{id}/keywords の文書。データの型はあるが、書き込む経路はコードにない（Firestore rules も write: false） | 利用者文書 |  |
 | キーワード番組 | `keywordShow` | publication | 登録キーワードで絞った番組。業務上は予定だが未実装で、/async_task の kind=latest_with_keywords_by_user は何もしない | 登録キーワード, 公開済み番組 |  |
-| 状態の命名規約 | `statusConvention` | production | フロントのコメントにある規約。-ing は command、-ed は event として Eventarc で backend に通知する。creating、created、deleting、error を挙げるが、型にあるのは creating と created だけで、deleting と error を代入する箇所もない | 番組文書, 利用者文書 |  |
+| 状態の命名規約 | `statusConvention` | production | フロントのコメントにある規約。-ing は command、-ed は event として Eventarc で backend に通知する。creating、created、deleting、error を挙げるが、deleting と error は型にも代入にもない。番組文書の producing、skipped、failed はこのコメントに無い | 番組文書, 利用者文書 |  |
 
 ### 主張
 

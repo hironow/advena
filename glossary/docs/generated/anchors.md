@@ -49,16 +49,18 @@
 | 番組音声 | `showAudio` | `backend/genai/src/blob/storage.py` | `blob_path = f"{RADIO_SHOW_AUDIO_DIR}/{signature}.mp3"` |
 | 番組音声 | `showAudio` | `backend/genai/src/event_sourcing/workflows.py` | `audio_blob = put_tts_audio_file(signature, bs)` |
 | 番組音声 | `showAudio` | `backend/genai/src/tts/google.py` | `VOICE_NAME = "ja-JP-Neural2-B"` |
-| 制作実行 | `productionRun` | `backend/genai/src/main.py` | `if doc.status == "created":` |
-| 制作実行 | `productionRun` | `backend/genai/src/main.py` | `workflows.exec_run_agent_and_tts_workflow(` |
+| 制作実行 | `productionRun` | `backend/genai/src/main.py` | `right = entity_radio_show.take_production_right(radio_show_id, now)` |
+| 制作実行 | `productionRun` | `backend/genai/src/main.py` | `finished = workflows.exec_run_agent_and_tts_workflow(` |
 | 制作実行 | `productionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_run_agent_and_tts_workflow` |
 | 制作実行 | `productionRun` | `backend/genai/Dockerfile.prd` | `"uvicorn", "src.main:app", "--host"` |
 | 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if len(current) == 0:` |
+| 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `return entity_radio_show.skip(radio_show_id, generation)` |
 | 該当なし | `noItemsDay` | `docs/zenn-article.md` | `新規出版がない日は提供されません` |
 | 公開済み番組 | `publishedShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "created"` |
 | 公開済み番組 | `publishedShow` | `frontend/web/lib/firestore/client-db.ts` | `where("status", "==", "created")` |
 | 公開済み番組 | `publishedShow` | `frontend/web/firestore.rules` | `allow read: if isSignedIn();` |
-| 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `logger.error(f"/add_radio_show endpoint error: {e}")` |
+| 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `logger.error(f"/add_radio_show endpoint error: {e}", exc_info=True)` |
+| 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `entity_radio_show.return_production_right(radio_show_id, right.generation)` |
 | 制作の中断 | `productionHalt` | `backend/genai/src/event_sourcing/workflows.py` | `raise ValueError("recorded が取得できませんでした。")` |
 | 制作権 | `productionRight` | `backend/genai/src/domain/show_production.py` | `def take_production_right(` |
 | 制作権 | `productionRight` | `backend/genai/src/domain/show_production.py` | `LEASE = timedelta(minutes=30)` |

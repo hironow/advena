@@ -1,15 +1,17 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from src.database.firestore import db
 from src.event_sourcing import workflows
 
 BROADCAST_DAY = datetime(2025, 2, 11, 9, 0, 0, tzinfo=ZoneInfo("Asia/Tokyo"))
 NG_WORD = "成人向け"
+SHOW = db.collection("radio_shows").document("2025-02-11")
 
 
 def _masterdata(metadata: dict[str, object]) -> str:
@@ -29,6 +31,15 @@ def _masterdata(metadata: dict[str, object]) -> str:
 @pytest.fixture
 def datasets(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace every external call and record what the LLM is given."""
+    SHOW.set(
+        {
+            "id": "2025-02-11",
+            "created_at": BROADCAST_DAY,
+            "status": "producing",
+            "generation": 1,
+            "masterdata_blob_path": "private/m.json",
+        }
+    )
     given: list[str] = []
 
     def _call_agent(dataset: str) -> str:
@@ -41,10 +52,13 @@ def datasets(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(workflows.tts_google, "synthesize", lambda text: recorded)
     monkeypatch.setattr(workflows, "put_tts_script_file", lambda *args: stored)
     monkeypatch.setattr(workflows, "put_tts_audio_file", lambda *args: stored)
-    monkeypatch.setattr(
-        workflows.entity_radio_show, "publish", lambda *args, **kwargs: None
-    )
     return given
+
+
+def _produce(generation: int = 1, broadcasted_at: datetime = BROADCAST_DAY) -> bool:
+    return workflows.exec_run_agent_and_tts_workflow(
+        "2025-02-11", generation, "private/m.json", broadcasted_at
+    )
 
 
 def test_unsupported_metadata_is_logged_and_left_out(
@@ -55,7 +69,7 @@ def test_unsupported_metadata_is_logged_and_left_out(
     masterdata = _masterdata({"pages": 300})
     monkeypatch.setattr(workflows, "get_json_file", lambda path: masterdata)
 
-    workflows.exec_run_agent_and_tts_workflow("show", "private/m.json", BROADCAST_DAY)
+    _produce()
 
     assert "metadata に未対応の型が含まれています: 300" in caplog.messages
     assert datasets == ["1冊目 title:Title\nsummary:Summary\nmetadata:\n\n"]
@@ -67,7 +81,7 @@ def test_ng_words_do_not_reach_the_llm(
     masterdata = _masterdata({"value": ["エッセイ", NG_WORD]})
     monkeypatch.setattr(workflows, "get_json_file", lambda path: masterdata)
 
-    workflows.exec_run_agent_and_tts_workflow("show", "private/m.json", BROADCAST_DAY)
+    _produce()
 
     assert datasets == ["1冊目 title:Title\nsummary:Summary\nmetadata:\n\n"]
 
@@ -75,27 +89,17 @@ def test_ng_words_do_not_reach_the_llm(
 def test_published_books_carry_no_cover_image(
     monkeypatch: pytest.MonkeyPatch, datasets: list[str]
 ) -> None:
-    published: list[list[dict[str, str]]] = []
     monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
-    monkeypatch.setattr(
-        workflows.entity_radio_show,
-        "publish",
-        lambda _id, _audio, _script, books, broadcasted_at: published.append(
-            [book.model_dump() for book in books]
-        ),
-    )
 
-    workflows.exec_run_agent_and_tts_workflow("show", "private/m.json", BROADCAST_DAY)
+    _produce()
 
-    assert published == [
-        [
-            {
-                "title": "Title",
-                "url": "http://example.com/1",
-                "isbn": "1111",
-                "jp_e_code": "",
-            }
-        ]
+    assert SHOW.get().to_dict()["books"] == [
+        {
+            "title": "Title",
+            "url": "http://example.com/1",
+            "isbn": "1111",
+            "jp_e_code": "",
+        }
     ]
 
 
@@ -113,9 +117,7 @@ def test_public_files_cannot_be_guessed_from_the_day(
     monkeypatch.setattr(workflows, "put_tts_audio_file", _put)
 
     for _ in range(2):
-        workflows.exec_run_agent_and_tts_workflow(
-            "2025-02-11", "private/m.json", BROADCAST_DAY
-        )
+        _produce()
 
     script, audio, second_script, _ = signatures
     assert script == audio
@@ -123,3 +125,39 @@ def test_public_files_cannot_be_guessed_from_the_day(
     show_id, unguessable = script.split("_")
     assert show_id == "2025-02-11"
     assert UUID(unguessable).version == 4
+
+
+def test_a_finished_run_publishes_the_show(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+
+    assert _produce() is True
+
+    show = SHOW.get().to_dict()
+    assert show["status"] == "created"
+    assert show["audio_url"] == "http://example.com/stored"
+    assert show["broadcasted_at"] == BROADCAST_DAY
+
+
+def test_a_run_that_lost_its_right_publishes_nothing(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+    SHOW.update({"generation": 2})
+    held = SHOW.get().to_dict()
+
+    assert _produce(generation=1) is False
+
+    assert SHOW.get().to_dict() == held
+
+
+def test_a_day_without_books_is_skipped_without_asking_the_llm(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+
+    assert _produce(broadcasted_at=BROADCAST_DAY + timedelta(days=1)) is True
+
+    assert SHOW.get().to_dict()["status"] == "skipped"
+    assert datasets == []

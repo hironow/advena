@@ -12,7 +12,7 @@ from src import utils
 from src.blob import storage
 from src.database.firestore import db
 from src.domain import ndl_search
-from src.domain.show_production import broadcast_time
+from src.domain.show_production import ProductionRefusal, broadcast_time
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.logger import logger
@@ -124,23 +124,35 @@ async def add_radio_show(request: Request):
             logger.error(f"{event_id}: radio_show {radio_show_id} is not found")
             return Response(content="radio_show not found", status_code=404)
 
-        if doc.status == "created":
-            logger.error(f"{event_id}: radio_show {radio_show_id} is already created")
-            return Response(content="radio_show already created", status_code=204)
+        right = entity_radio_show.take_production_right(radio_show_id, now)
+        if right is ProductionRefusal.FINISHED:
+            logger.info(f"{event_id}: radio_show {radio_show_id} is already finished")
+            return Response(content="radio_show already finished", status_code=204)
+        if right is ProductionRefusal.HELD:
+            logger.info(f"{event_id}: radio_show {radio_show_id} is in production")
+            return Response(content="radio_show in production", status_code=409)
 
         # start workflow
-        workflows.exec_run_agent_and_tts_workflow(
-            radio_show_id,
-            doc.masterdata_blob_path,
-            broadcast_time(doc.broadcasted_at, doc.created_at),
-        )
+        try:
+            finished = workflows.exec_run_agent_and_tts_workflow(
+                radio_show_id,
+                right.generation,
+                doc.masterdata_blob_path,
+                broadcast_time(doc.broadcasted_at, doc.created_at),
+            )
+        except Exception:
+            entity_radio_show.return_production_right(radio_show_id, right.generation)
+            raise
+        if not finished:
+            logger.warning(f"{event_id}: radio_show {radio_show_id} was taken over")
+            return Response(content="radio_show was taken over", status_code=409)
 
         logger.info(
             f"{event_id}: finished adding a radio_show for {radio_show_id} as created"
         )
         return Response(content="finished", status_code=204)
     except Exception as e:
-        logger.error(f"/add_radio_show endpoint error: {e}")
+        logger.error(f"/add_radio_show endpoint error: {e}", exc_info=True)
         return Response(content="error", status_code=500)
 
 

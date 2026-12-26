@@ -42,10 +42,10 @@ def patch_exec_fetch_workflow(monkeypatch):
 @pytest.fixture(autouse=True)
 def patch_exec_run_agent_workflow(monkeypatch):
     def fake_exec_run_agent_and_tts_workflow(
-        radio_show_id, masterdata_blob_path, broadcasted_at
+        radio_show_id, generation, masterdata_blob_path, broadcasted_at
     ):
         # ダミー処理
-        return None
+        return True
 
     monkeypatch.setattr(
         main_module.workflows,
@@ -131,11 +131,12 @@ def test_add_radio_show_produces_for_the_stored_day(
         }
     )
     produced: list[tuple[Any, ...]] = []
-    monkeypatch.setattr(
-        workflows,
-        "exec_run_agent_and_tts_workflow",
-        lambda *args: produced.append(args),
-    )
+
+    def fake_produce(*args):
+        produced.append(args)
+        return True
+
+    monkeypatch.setattr(workflows, "exec_run_agent_and_tts_workflow", fake_produce)
 
     # when
     response = client.post(
@@ -145,7 +146,7 @@ def test_add_radio_show_produces_for_the_stored_day(
 
     # then
     assert response.status_code == 204
-    assert produced == [("2026-12-26", "dummy/path", expected)]
+    assert produced == [("2026-12-26", 1, "dummy/path", expected)]
 
 
 def test_async_task_latest_all(monkeypatch):

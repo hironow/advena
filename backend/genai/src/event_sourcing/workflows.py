@@ -225,12 +225,14 @@ def exec_fetch_rss_and_oai_pmh_workflow(
 
 def exec_run_agent_and_tts_workflow(
     radio_show_id: str,
+    generation: int,
     masterdata_blob_path: str,
     broadcasted_at: datetime,
-) -> None:
+) -> bool:
+    """番組を制作して終える。途中で制作権を失っていれば、番組を変えずに False を返す。"""
     logger.info("start exec_run_agent_and_tts_workflow ...")
     logger.info(
-        f"radio_show_id: {radio_show_id}, masterdata_blob_path: {masterdata_blob_path}, broadcasted_at: {broadcasted_at}"
+        f"radio_show_id: {radio_show_id}, generation: {generation}, masterdata_blob_path: {masterdata_blob_path}, broadcasted_at: {broadcasted_at}"
     )
     if masterdata_blob_path == "":
         raise ValueError("masterdata_blob_path is empty.")
@@ -255,8 +257,8 @@ def exec_run_agent_and_tts_workflow(
     logger.info(f"past: {len(past)}, current: {len(current)}, future: {len(future)}")
 
     if len(current) == 0:
-        logger.error(f"{broadcasted_at} に放送可能な書籍がありませんでした。")
-        return
+        logger.info(f"{broadcasted_at} に放送可能な書籍がありませんでした。")
+        return entity_radio_show.skip(radio_show_id, generation)
 
     # agent: prompting
     # 与えるcontextの順番を一律にするために、keyでソートする
@@ -306,14 +308,14 @@ def exec_run_agent_and_tts_workflow(
     audio_public_url = audio_blob.public_url
 
     # created に更新
-    entity_radio_show.publish(
+    return entity_radio_show.publish(
         radio_show_id,
+        generation,
         audio_public_url,
         script_public_url,
         save_books,
         broadcasted_at=broadcasted_at_jst,
     )
-    return
 
 
 if __name__ == "__main__":

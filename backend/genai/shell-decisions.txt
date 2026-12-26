@@ -97,7 +97,7 @@ src/event_sourcing/entity/radio_show.py	productionRight	def _end_in_transaction(
 src/event_sourcing/entity/radio_show.py	_end_in_transaction	not snapshot.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる。制作の間に運用者が消した番組には書き込まない
 src/event_sourcing/entity/radio_show.py	_end_in_transaction	not show_production.may_finish(show.status, show.generation, held_generation)	branch	制作を終えてよいかは domain/show_production.py が決め、ここは同じトランザクションの中でその答えに従う
 src/event_sourcing/entity/radio_show.py	showSkipped	{"status": "skipped"}	anchor	紹介する本が無い日として終えるときに保存する状態。値は固定で、判断は無い
-src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開済みを作り直さない判断は main.py にあり、#227 で移す
+src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開してよいかの判断は domain/show_production.py にある
 src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
 src/event_sourcing/entity/user.py	migrate_from_0_to_1	doc.get("status") == "creating"	branch	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
 src/event_sourcing/entity/user.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
@@ -167,8 +167,9 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	creating is 
 src/event_sourcing/workflows.py	productionRun	def exec_run_agent_and_tts_workflow	anchor	制作実行の入口。読み込み、LLM、音声の合成、保存の順番を決める
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	masterdata_blob_path == ""	branch	空のパスで結合マスタデータを読みに行かないための入力検査
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
-src/event_sourcing/workflows.py	noItemsDay	if len(current) == 0:	anchor	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	len(current) == 0	branch	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
+src/event_sourcing/workflows.py	noItemsDay	if len(current) == 0:	anchor	本が 0 件なら、LLM を呼ばずに終える。本を選ぶ判断は domain/broadcast_day.py にある
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	len(current) == 0	branch	本が 0 件なら、LLM を呼ばずに終える。本を選ぶ判断は domain/broadcast_day.py にある
+src/event_sourcing/workflows.py	noItemsDay	return entity_radio_show.skip(radio_show_id, generation)	anchor	該当なしの日を skipped で終える書き込み
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	convert_to_book_prompt(mst_book, idx + 1, ng_word_list)	pingpong	本ごとの繰り返しで、間にある I/O は未対応の値の警告ログだけ。次に読むものは変えない
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	extract_script_block(result)	pingpong	LLM の応答から台本を取り出す。応答はプロンプトを送った後にしか得られない
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	script is None	branch	応答に台本が無ければ、保存と音声の合成をせずに制作を止める
@@ -239,11 +240,14 @@ src/main.py	add_radio_show	document.count("/") != 1	branch	Eventarc の document
 src/main.py	add_radio_show	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
 src/main.py	add_radio_show	radio_shows != entity_radio_show.RadioShow.__collection__	branch	この入口が扱うのは radio_shows の文書だけ
 src/main.py	add_radio_show	doc is None	branch	文書が無いことを、HTTP の 404 で返す
-src/main.py	productionRun	if doc.status == "created":	anchor	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
-src/main.py	add_radio_show	doc.status == "created"	branch	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
-src/main.py	productionRun	workflows.exec_run_agent_and_tts_workflow(	anchor	制作実行を起動する呼び出し。HTTP の要求を受けた入口なので shell に置く
+src/main.py	productionRun	right = entity_radio_show.take_production_right(radio_show_id, now)	anchor	制作の前に制作権を取る。渡すかどうかは domain/show_production.py が決める
+src/main.py	add_radio_show	right is ProductionRefusal.FINISHED	branch	終わった番組への配信を、HTTP の 204 で終わりにする。終わったかどうかは domain/show_production.py が決める
+src/main.py	add_radio_show	right is ProductionRefusal.HELD	branch	別の制作実行が動いていることを、HTTP の 409 で返す。Pub/Sub が再配信する。制作権を渡すかは domain/show_production.py が決める
+src/main.py	productionRun	finished = workflows.exec_run_agent_and_tts_workflow(	anchor	制作実行を起動する呼び出し。HTTP の要求を受けた入口なので shell に置く
 src/main.py	broadcastDay	broadcast_time(doc.broadcasted_at, doc.created_at)	anchor	番組文書から読んだ値を渡す呼び出し。どちらの日時を使うかは domain/show_production.py が決める
-src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}")	anchor	制作の失敗を 500 で返す入口。Pub/Sub は成功でない応答を再配信する
+src/main.py	productionHalt	entity_radio_show.return_production_right(radio_show_id, right.generation)	anchor	例外で止まった制作実行が制作権を返す。次の再配信が、期限を待たずに取り直せる
+src/main.py	add_radio_show	not finished	branch	制作の間に制作権を失ったことを、HTTP の 409 で返す。Pub/Sub が再配信し、次の配信が番組の状態を確かめる
+src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}", exc_info=True)	anchor	制作の失敗を 500 で返す入口。Pub/Sub は成功でない応答を再配信する
 src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の要求の種類。Cloud Scheduler との約束の値なので入口に置く
 src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い
 src/main.py	staffRerun	class DataForLatestAll(BaseModel)	anchor	/async_task の本文の形。過去日の指定を受け取る入口

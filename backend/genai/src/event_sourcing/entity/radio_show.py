@@ -353,24 +353,22 @@ def skip(radio_show_id: str, held_generation: int) -> bool:
 
 def publish(
     radio_show_id: str,
+    held_generation: int,
     audio_url: str,
     script_url: str,
     books: list[RadioShowBook],
     broadcasted_at: datetime,
-) -> None:
-    """
-    ラジオショーの audio_url を更新する。
-    """
-    now = utils.get_now()
-    ref = db.collection(RadioShow.__collection__).document(radio_show_id)
-    ref.update(
+) -> bool:
+    """ラジオショーを公開する。制作権を失っていれば、何もせず False を返す。"""
+    return _end_production(
+        radio_show_id,
+        held_generation,
         {
             "audio_url": audio_url,
             "script_url": script_url,
             "status": "created",
-            "updated_at": now,
             "broadcasted_at": broadcasted_at,
             "book_count": len(books),
             "books": [b.model_dump() for b in books],
-        }
+        },
     )
