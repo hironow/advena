@@ -72,3 +72,4 @@ policy:
     # Scripts that change GCP roles and triggers
     - '^scripts/'
   agent_logins: []
+  require_signed_commits: false # true: refuse a commit of a person that has no signature
