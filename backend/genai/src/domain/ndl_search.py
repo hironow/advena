@@ -1,7 +1,13 @@
+from datetime import date
 from urllib.parse import urlencode
 
 # 国立国会図書館サーチの RSS フィード
 RSS_URL_BASE = "https://ndlsearch.ndl.go.jp/rss/ndls/bib.xml"
+
+# 検索用 API (OpenSearch)
+# see: https://ndlsearch.ndl.go.jp/file/help/api/specifications/ndlsearch_api_20260925.pdf
+OPENSEARCH_URL_BASE = "https://ndlsearch.ndl.go.jp/api/opensearch"
+OPENSEARCH_MAX_COUNT = 500
 
 # OAI-PMH
 # 詳細データを取る用 metadataPrefix は dcndl (DC-NDL(RDF)) の方が詳細情報が多い
@@ -15,6 +21,18 @@ OAI_PMH_URL_BASE = "https://ndlsearch.ndl.go.jp/api/oaipmh"
 JPRO_REPOSITORY = "R100000137"
 
 # NOTE: I9784621310328 の I のあとが 13桁 であれば ISBN 、20桁であれば JP-eコード とみなす
+
+
+def released_on(day: date) -> str:
+    """その日に発売される紙の本を探す URL。月だけの記録も当たる。"""
+    params = {
+        "dpid": "jpro-book",
+        "mediatype": "books",
+        "from": day.isoformat(),
+        "until": day.isoformat(),
+        "cnt": str(OPENSEARCH_MAX_COUNT),
+    }
+    return f"{OPENSEARCH_URL_BASE}?{urlencode(params)}"
 
 
 def latest_all(size: int = 100) -> str:
