@@ -3,7 +3,7 @@ import Glossary.Claim
 /-!
 # advena 新刊ラジオの用語集
 
-国立国会図書館の新着書誌フィードから、LLM が台本を、Cloud Text-to-Speech が音声を作り、
+国立国会図書館の新刊書誌フィードから、LLM が台本を、Cloud Text-to-Speech が音声を作り、
 新刊紹介のラジオ番組を毎日公開するサービスの用語と主張。
 
 開始点 B: 用語はコード（backend/genai, frontend/web, scripts）から起こした。
@@ -14,7 +14,7 @@ import Glossary.Claim
 namespace Glossary.Advena
 
 inductive Term where
-  | ndlFeed | feedItem | itemDate | releaseDate | bibMetadata | coverImage | masterdata | collectionRun
+  | ndlFeed | feedItem | releaseDate | bibMetadata | coverImage | masterdata | collectionRun
   | broadcastDay | broadcastSlot | radioShow | showCreating
   | docCreatedEvent | redelivery | deadLetter
   | showScript | showAudio | productionRun | noItemsDay | publishedShow | productionHalt
@@ -29,23 +29,22 @@ inductive Ctx where
 open Term
 
 def terms : List (Entry Term Ctx) := [
-  { id := ndlFeed, label := "新着書誌フィード", context := .collection,
-    gloss := "国立国会図書館サーチが提供する新着書誌の RSS。latest_all(size) が URL を組み立て、fetch_rss が 300 秒のタイムアウトで取得する。取得した XML は GCS の private/rss/ にキャッシュする",
-    anchors := ["backend/genai/src/domain/ndl_search.py#def latest_all",
+  { id := ndlFeed, label := "新刊書誌フィード", context := .collection,
+    gloss := "国立国会図書館サーチの検索用 API（OpenSearch）が RSS の形で返す、出版年月日が番組対象日に当たる紙の本の書誌。released_on(day) が URL を組み立て、fetch_rss が 300 秒のタイムアウトで取得する。1 回に返るのは 500 件までで、当たった件数がそれより多ければ、残りは取らずに警告をログに残す。発売日は後から変わりうるので、キャッシュしない",
+    anchors := ["backend/genai/src/domain/ndl_search.py#def released_on",
+                "backend/genai/src/domain/ndl_search.py#OPENSEARCH_MAX_COUNT = 500",
                 "backend/genai/src/book/feed.py#httpx.get(url, timeout=300)"] },
   { id := feedItem, label := "フィード項目", context := .collection,
-    gloss := "新着書誌フィードの 1 項目。タイトル、要約、リンク、ISBN または JP-e コード、項目日時を持つ",
+    gloss := "新刊書誌フィードの 1 項目。タイトル、リンク、ISBN または JP-e コード、発売日（無いこともある）を持つ",
     defDeps := [ndlFeed],
-    anchors := ["backend/genai/src/domain/feed_item.py#class FeedEntry(BaseModel)",
-                "backend/genai/src/domain/feed_item.py#def convert_to_entry_item"] },
-  { id := itemDate, label := "項目日時", context := .collection,
-    gloss := "フィード項目の pubDate（feedparser の published）。split_books が JST の日付に直して番組対象日と比べ、過去・当日・未来に分ける。発売日ではない。NDL サーチの OpenSearch API で同じ記録を見ると、pubDate は時刻つきで発売日より前の日時（例: pubDate 2026-11-01 18:34、発売日 2026-12-11）で、発売日は dcterms:issued にある（2026-11-14 取得の 2 件で確認。advena が使う bib.xml の RSS で同じかは未確認）。NDL は pubDate の意味を文書で定義していない",
-    defDeps := [feedItem],
-    anchors := ["backend/genai/src/domain/feed_item.py#published_parsed = feed.get(\"published_parsed\")",
-                "backend/genai/src/domain/broadcast_day.py#future[link] = mst_book"] },
+    anchors := ["backend/genai/src/domain/feed_item.py#class FeedItem(BaseModel)",
+                "backend/genai/src/domain/feed_item.py#def read_feed_item"] },
   { id := releaseDate, label := "発売日", context := .collection,
-    gloss := "本が発売される日付。NDL の記録の dcterms:issued に、出版社が登録した日付が入る。年月日まで書かれ、暦に実在する日付だけを発売日とみなす。月までの記録（例: 2027.1）には発売日が無いとする。番組は、番組対象日を発売日とする本を紹介する（2026-12-26 に所有者が決めた）",
-    defDeps := [feedItem] },
+    gloss := "本が発売される日付。NDL の記録の dcterms:issued に、出版社が登録した日付が入る。年月日まで書かれ、暦に実在する日付だけを発売日とみなす。月までの記録（例: 2027.1）には発売日が無いとする。番組は、番組対象日を発売日とする本を紹介する（2026-12-26 に所有者が決めた）。NDL の pubDate は記録の日時で、発売日ではない",
+    defDeps := [feedItem],
+    anchors := ["backend/genai/src/domain/feed_item.py#def _release_date(issued: str)",
+                "backend/genai/src/book/feed.py#ISSUED = \"{http://purl.org/dc/terms/}issued\"",
+                "!backend/genai/src/book/feed.py#pubDate"] },
   { id := bibMetadata, label := "書誌メタデータ", context := .collection,
     gloss := "ISBN または JP-e コードで OAI-PMH から取る書誌情報。private/oai_pmh/ にキャッシュする",
     defDeps := [feedItem],
@@ -57,9 +56,10 @@ def terms : List (Entry Term Ctx) := [
     anchors := ["!backend/genai/src/event_sourcing/entity/radio_show.py#thumbnail_url",
                 "!frontend/web/components/shelf/Bookshelf.tsx#thumbnail_url"] },
   { id := masterdata, label := "結合マスタデータ", context := .collection,
-    gloss := "1 回の収集で得たフィード項目と書誌メタデータを結合した JSON。private/masterdata/{番組対象日}_{UUID}.json に置く。ファイル名は収集ごとに変わるので、同じ日の別の収集が、番組文書の指すファイルを上書きすることはない。番組文書はこのパスを持ち、制作実行はここから項目を選ぶ",
-    defDeps := [feedItem, bibMetadata],
-    anchors := ["backend/genai/src/blob/storage.py#MASTERDATA_DIR = f\"{PRIVATE_DIR}/masterdata\"",
+    gloss := "番組対象日を発売日とするフィード項目（収集 1 回で size 冊まで、既定 300 冊）と、その書誌メタデータを結合した JSON。private/masterdata/{番組対象日}_{UUID}.json に置く。ファイル名は収集ごとに変わるので、同じ日の別の収集が、番組文書の指すファイルを上書きすることはない。番組文書はこのパスを持ち、制作実行はここにある本をすべて紹介する",
+    defDeps := [releaseDate, bibMetadata],
+    anchors := ["backend/genai/src/domain/feed_item.py#def books_released_on(",
+                "backend/genai/src/blob/storage.py#MASTERDATA_DIR = f\"{PRIVATE_DIR}/masterdata\"",
                 "backend/genai/src/event_sourcing/workflows.py#masterdata_name = f\"{day}_{new_id()}\""] },
   { id := collectionRun, label := "収集実行", context := .collection,
     gloss := "POST /async_task（kind=latest_all）で始まる処理。番組対象日の番組文書が既にあれば、NDL に問い合わせずに終わる。無ければフィードと書誌を取り込み、結合マスタデータを書き、最後に制作待ちの番組文書を 1 つ作る。同時に走った別の収集が先に作っていれば、作らない。起動元は Cloud Scheduler とされるが、ジョブの設定はリポジトリにない",
@@ -69,11 +69,11 @@ def terms : List (Entry Term Ctx) := [
                 "backend/genai/src/event_sourcing/workflows.py#if entity_radio_show.any_broadcasted_between(",
                 "backend/genai/src/event_sourcing/workflows.py#creating = entity_radio_show.new("] },
   { id := broadcastDay, label := "番組対象日", context := .production,
-    gloss := "その番組で紹介する本を選ぶ JST の日付。収集のときに決まり、過去日の指定があればその日、無ければ収集した日になる。番組文書の ID と broadcasted_at に残るので、制作が遅れても変わらない。broadcasted_at の無い古い番組文書では created_at の日とする。項目日時がこの日付に等しい項目だけを紹介する。一覧は broadcasted_at の順に並ぶ",
-    defDeps := [itemDate], assoc := [productionRun, radioShow],
+    gloss := "その番組で紹介する本を選ぶ JST の日付。収集のときに決まり、過去日の指定があればその日、無ければ収集した日になる。番組文書の ID と broadcasted_at に残るので、制作が遅れても変わらない。broadcasted_at の無い古い番組文書では created_at の日とする。発売日がこの日付に等しい本だけを紹介する。一覧は broadcasted_at の順に並ぶ",
+    defDeps := [releaseDate], assoc := [productionRun, radioShow],
     anchors := ["backend/genai/src/domain/show_production.py#def broadcast_day(",
                 "backend/genai/src/main.py#broadcast_time(doc.broadcasted_at, doc.created_at)",
-                "backend/genai/src/domain/broadcast_day.py#elif published_date == target_date:",
+                "backend/genai/src/event_sourcing/workflows.py#read_feed(fetch_rss(released_on(day)))",
                 "backend/genai/src/event_sourcing/entity/radio_show.py#broadcasted_at: datetime | None = None"] },
   { id := broadcastSlot, label := "放送枠", role := some .resource, context := .publication,
     gloss := "番組対象日 1 日につき 1 本だけ番組を公開できる、という枠。業務上の言明（docs/zenn-article.md「ラジオ番組の提供は1日1回のみです」）による。番組文書の ID が番組対象日で、トランザクションの中で「無ければ作る」ので、同じ日の番組文書は 2 つできない",
@@ -121,16 +121,16 @@ def terms : List (Entry Term Ctx) := [
                 "backend/genai/src/event_sourcing/workflows.py#audio_blob = put_tts_audio_file(signature, bs)",
                 "backend/genai/src/tts/google.py#VOICE_NAME = \"ja-JP-Neural2-B\""] },
   { id := productionRun, label := "制作実行", context := .production,
-    gloss := "文書作成イベント 1 回分の処理。/add_radio_show が制作権を取り、番組対象日の項目を選び、LLM で台本を作って保存し、音声を作って保存し、公開する。番組が終わっていれば 204 で、別の制作実行が制作権を持っていれば 409 で終える（409 は再配信される）。例外で止まれば制作権を返して 500 を返す。制作の間に制作権を失っていれば、番組を変えずに 409 を返す。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する",
+    gloss := "文書作成イベント 1 回分の処理。/add_radio_show が制作権を取り、結合マスタデータを読み、LLM で台本を作って保存し、音声を作って保存し、公開する。番組が終わっていれば 204 で、別の制作実行が制作権を持っていれば 409 で終える（409 は再配信される）。例外で止まれば制作権を返して 500 を返す。制作の間に制作権を失っていれば、番組を変えずに 409 を返す。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する",
     defDeps := [docCreatedEvent, radioShow, broadcastDay, showScript, showAudio],
     anchors := ["backend/genai/src/main.py#right = entity_radio_show.take_production_right(radio_show_id, now)",
                 "backend/genai/src/main.py#finished = workflows.exec_run_agent_and_tts_workflow(",
                 "backend/genai/src/event_sourcing/workflows.py#def exec_run_agent_and_tts_workflow",
                 "backend/genai/Dockerfile.prd#\"uvicorn\", \"src.main:app\", \"--host\""] },
   { id := noItemsDay, label := "該当なし", context := .production,
-    gloss := "番組対象日に項目日時が一致する項目が 0 件のこと。制作実行は LLM を呼ばずに番組文書を skipped にし、/add_radio_show は 204 を返す。業務上の言明は「新規出版がない日は提供されません」",
+    gloss := "番組対象日を発売日とする本が 0 冊のこと。制作実行は LLM を呼ばずに番組文書を skipped にし、/add_radio_show は 204 を返す。業務上の言明は「新規出版がない日は提供されません」",
     defDeps := [broadcastDay, productionRun],
-    anchors := ["backend/genai/src/event_sourcing/workflows.py#if must_skip(len(current)):",
+    anchors := ["backend/genai/src/event_sourcing/workflows.py#if must_skip(len(mst_map)):",
                 "backend/genai/src/event_sourcing/workflows.py#return entity_radio_show.skip(radio_show_id, generation)",
                 "docs/zenn-article.md#新規出版がない日は提供されません"] },
   { id := publishedShow, label := "公開済み番組", role := some .entitlement, context := .publication,
@@ -372,11 +372,6 @@ def claims : List (Claim Term) := [
     statement := "現行コードで、トランザクション内の検索が「該当なし」という結果も守る場合、1 つの firebase_uid に利用者文書は高々 1 つ（同じ人の 2 つのサインイン）",
     verdict := .proved, evidence := .holds (account "accountGuarded" "oneUserPerUid") },
   -- 業務への質問（業界の分類の出典は docs/business-gaps.md）
-  { about := [feedItem, itemDate, broadcastDay],
-    statement := "番組で紹介する「その日の本」は、その日に発売される本か、その日に NDL の記録が登録・更新された本か。現行コードは pubDate で選んでおり、後者に近い",
-    verdict := .undecided,
-    evidence := .questionOutsideModel "フィードのデータの意味の問題で、状態の遷移では示せない。根拠は NDL サーチの OpenSearch API の記録（pubDate と dcterms:issued が違う日）",
-    industry := some (.answered "NDL のデータでは発売日は dcterms:issued にあり、pubDate は発売日より前の時刻つき日時だった（2 件を確認）。pubDate の定義を NDL は文書にしていない") },
   { about := [productionHalt, deadLetter, showFailed, broadcastSlot],
     statement := "制作できなかった日（failed）の番組をどうするか。諦めるのか、遅れて作り直すのか、誰がいつ気づき、聴取者に何を見せるのか",
     verdict := .undecided,

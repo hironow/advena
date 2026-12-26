@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from types import SimpleNamespace
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,7 +21,7 @@ def _masterdata(metadata: dict[str, object]) -> str:
         "jp_e_code": "",
         "link": "http://example.com/1",
         "thumbnail_link": "http://example.com/1.jpg",
-        "published": BROADCAST_DAY.isoformat(),
+        "released": "2025-02-11",
         "metadata": metadata,
     }
     return json.dumps({"http://example.com/1": book})
@@ -154,9 +154,9 @@ def test_a_run_that_lost_its_right_publishes_nothing(
 def test_a_day_without_books_is_skipped_without_asking_the_llm(
     monkeypatch: pytest.MonkeyPatch, datasets: list[str]
 ) -> None:
-    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: "{}")
 
-    assert _produce(broadcasted_at=BROADCAST_DAY + timedelta(days=1)) is True
+    assert _produce() is True
 
     assert SHOW.get().to_dict()["status"] == "skipped"
     assert datasets == []

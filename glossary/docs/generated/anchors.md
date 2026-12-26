@@ -8,16 +8,19 @@
 
 | 用語 | ID | ファイル | そこにあるべき文字列 |
 |---|---|---|---|
-| 新着書誌フィード | `ndlFeed` | `backend/genai/src/domain/ndl_search.py` | `def latest_all` |
-| 新着書誌フィード | `ndlFeed` | `backend/genai/src/book/feed.py` | `httpx.get(url, timeout=300)` |
-| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `class FeedEntry(BaseModel)` |
-| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `def convert_to_entry_item` |
-| 項目日時 | `itemDate` | `backend/genai/src/domain/feed_item.py` | `published_parsed = feed.get("published_parsed")` |
-| 項目日時 | `itemDate` | `backend/genai/src/domain/broadcast_day.py` | `future[link] = mst_book` |
+| 新刊書誌フィード | `ndlFeed` | `backend/genai/src/domain/ndl_search.py` | `def released_on` |
+| 新刊書誌フィード | `ndlFeed` | `backend/genai/src/domain/ndl_search.py` | `OPENSEARCH_MAX_COUNT = 500` |
+| 新刊書誌フィード | `ndlFeed` | `backend/genai/src/book/feed.py` | `httpx.get(url, timeout=300)` |
+| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `class FeedItem(BaseModel)` |
+| フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `def read_feed_item` |
+| 発売日 | `releaseDate` | `backend/genai/src/domain/feed_item.py` | `def _release_date(issued: str)` |
+| 発売日 | `releaseDate` | `backend/genai/src/book/feed.py` | `ISSUED = "{http://purl.org/dc/terms/}issued"` |
+| 発売日 | `releaseDate` | `backend/genai/src/book/feed.py` | あってはならない: `pubDate` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_isbn` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_jp_e_code` |
 | 書影 | `coverImage` | `backend/genai/src/event_sourcing/entity/radio_show.py` | あってはならない: `thumbnail_url` |
 | 書影 | `coverImage` | `frontend/web/components/shelf/Bookshelf.tsx` | あってはならない: `thumbnail_url` |
+| 結合マスタデータ | `masterdata` | `backend/genai/src/domain/feed_item.py` | `def books_released_on(` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/blob/storage.py` | `MASTERDATA_DIR = f"{PRIVATE_DIR}/masterdata"` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/event_sourcing/workflows.py` | `masterdata_name = f"{day}_{new_id()}"` |
 | 収集実行 | `collectionRun` | `backend/genai/src/main.py` | `KIND_LATEST_ALL = "latest_all"` |
@@ -26,7 +29,7 @@
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `creating = entity_radio_show.new(` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/domain/show_production.py` | `def broadcast_day(` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/main.py` | `broadcast_time(doc.broadcasted_at, doc.created_at)` |
-| 番組対象日 | `broadcastDay` | `backend/genai/src/domain/broadcast_day.py` | `elif published_date == target_date:` |
+| 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/workflows.py` | `read_feed(fetch_rss(released_on(day)))` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `broadcasted_at: datetime | None = None` |
 | 放送枠 | `broadcastSlot` | `docs/zenn-article.md` | `ラジオ番組の提供は1日1回のみです` |
 | 放送枠 | `broadcastSlot` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _create_in_transaction(` |
@@ -53,7 +56,7 @@
 | 制作実行 | `productionRun` | `backend/genai/src/main.py` | `finished = workflows.exec_run_agent_and_tts_workflow(` |
 | 制作実行 | `productionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_run_agent_and_tts_workflow` |
 | 制作実行 | `productionRun` | `backend/genai/Dockerfile.prd` | `"uvicorn", "src.main:app", "--host"` |
-| 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if must_skip(len(current)):` |
+| 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if must_skip(len(mst_map)):` |
 | 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `return entity_radio_show.skip(radio_show_id, generation)` |
 | 該当なし | `noItemsDay` | `docs/zenn-article.md` | `新規出版がない日は提供されません` |
 | 公開済み番組 | `publishedShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "created"` |

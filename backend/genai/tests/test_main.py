@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 
 import src.main as main_module
 from src.database.firestore import db
-from src.domain import ndl_search
 from src.event_sourcing import workflows
 from src.main import KIND_LATEST_ALL, KIND_LATEST_WITH_KEYWORDS_BY_USER
 
@@ -27,7 +26,7 @@ def patch_from_http(monkeypatch):
 # /async_task 内で利用されるワークフロー関数をパッチする
 @pytest.fixture(autouse=True)
 def patch_exec_fetch_workflow(monkeypatch):
-    def fake_exec_fetch_rss_and_oai_pmh_workflow(url, prefix, suffix, broadcasted_at):
+    def fake_exec_fetch_rss_and_oai_pmh_workflow(size, broadcasted_at):
         # ダミー処理（実際のワークフロー処理は行わない）
         return None
 
@@ -228,19 +227,15 @@ def test_async_task_broadcasted_at_timezones(
     """
     workflow_calls: list[Any] = []
 
-    def dummy_exec_fetch_rss_and_oai_pmh_workflow(
-        url, dir_base, test_param, broadcasted_at
-    ):
+    def dummy_exec_fetch_rss_and_oai_pmh_workflow(size, broadcasted_at):
         workflow_calls.append(broadcasted_at)
 
-    # ワークフロー実行部分と URL 取得部分をモックする
+    # ワークフロー実行部分をモックする
     monkeypatch.setattr(
         workflows,
         "exec_fetch_rss_and_oai_pmh_workflow",
         dummy_exec_fetch_rss_and_oai_pmh_workflow,
     )
-    # 内部のdataが変わるとこのmockも変える必要がある
-    monkeypatch.setattr(ndl_search, "latest_all", lambda size: "http://dummy.url")
 
     request_body = {
         "kind": "latest_all",  # 実装側の定数と合わせる必要があります
@@ -254,3 +249,18 @@ def test_async_task_broadcasted_at_timezones(
     assert workflow_calls[0] == expected_dt, (
         f"{desc} のテストで、期待値と一致しません。"
     )
+
+
+@pytest.mark.parametrize(("data", "expected"), [(None, 300), ({"size": 50}, 50)])
+def test_async_task_passes_the_number_of_books(monkeypatch, data, expected):
+    sizes: list[int] = []
+    monkeypatch.setattr(
+        workflows,
+        "exec_fetch_rss_and_oai_pmh_workflow",
+        lambda size, broadcasted_at: sizes.append(size),
+    )
+
+    response = client.post("/async_task", json={"kind": KIND_LATEST_ALL, "data": data})
+
+    assert response.status_code == 204
+    assert sizes == [expected]

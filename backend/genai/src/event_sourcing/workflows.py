@@ -4,27 +4,24 @@ import time
 from datetime import datetime
 from typing import Any
 
-import feedparser  # type: ignore
 from pydantic import RootModel
 
 from src.blob.storage import (
     ISBN_DIR,
     JP_E_CODE_DIR,
-    XML_LATEST_ALL_DIR_BASE,
     get_closest_cached_oai_pmh_file,
-    get_closest_cached_rss_file,
     get_json_file,
     put_combined_json_file,
     put_oai_pmh_json,
-    put_rss_xml_file,
     put_tts_audio_file,
     put_tts_script_file,
 )
-from src.book.feed import fetch_rss, parse_rss
+from src.book.feed import fetch_rss, read_feed
 from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
 from src.domain.book_prompt import convert_to_book_prompt
-from src.domain.broadcast_day import JST, MstBook, split_books
-from src.domain.feed_item import convert_to_entry_item
+from src.domain.broadcast_day import MstBook
+from src.domain.feed_item import books_released_on
+from src.domain.ndl_search import released_on
 from src.domain.show_production import (
     broadcast_day,
     broadcast_day_bounds,
@@ -52,80 +49,33 @@ class MstBooks(RootModel[dict[str, MstBook]]):
 
 
 def exec_fetch_rss_and_oai_pmh_workflow(
-    target_url: str,
-    prefix_dir: str,
-    suffix_dir: str,
-    broadcasted_at: datetime | None = None,
+    size: int, broadcasted_at: datetime | None = None
 ) -> None:
-    """RSS、API系をcallしてGCSにキャッシュ、ラジオ番組作成が可能な最終1ファイルをGCSにアップロードする。ラジオ番組が作成開始される。"""
-    logger.info("start exec_run_agent_and_tts_workflow ...")
-    logger.info(
-        f"target_url: {target_url}, prefix_dir: {prefix_dir}, suffix_dir: {suffix_dir}, broadcasted_at: {broadcasted_at}"
-    )
-    if target_url == "":
-        raise ValueError("target_url is empty.")
-    if prefix_dir == "" or suffix_dir == "":
-        raise ValueError("prefix_dir or suffix_dir is empty.")
+    """番組対象日に発売される本と書誌を集め、結合マスタデータを保存して、番組文書を作る。番組文書ができると、制作が始まる。"""
+    logger.info(f"start collection: size: {size}, broadcasted_at: {broadcasted_at}")
     if broadcasted_at is not None:
         # must timezone-aware
         if broadcasted_at.tzinfo is None:
             raise ValueError("broadcasted_at must be timezone-aware.")
 
-    utcnow = get_now()
-    show_time = broadcast_time(broadcasted_at, utcnow)
+    show_time = broadcast_time(broadcasted_at, get_now())
     day = broadcast_day(show_time)
     # NDL への数百件の問い合わせの前に確かめる
     if entity_radio_show.any_broadcasted_between(*broadcast_day_bounds(day)):
         logger.info(f"{day} の番組は既にあるので、収集しません。")
         return
 
-    try:
-        cached_xml = get_closest_cached_rss_file(utcnow, prefix_dir, suffix_dir)
-    except ValueError as e:
-        logger.error(f"RSS フィードのキャッシュ取得に失敗しました: {e}")
-        cached_xml = None
-
-    logger.info(f"start fetch_rss: {target_url}")
-    feed: feedparser.FeedParserDict
-    if cached_xml is None:
-        # キャッシュが見つからなかった場合は、リクエストを送信する
-        raw_xml: str = fetch_rss(url=target_url)
-        if raw_xml == "":
-            raise ValueError("RSS フィードの取得に失敗しました。")
-        feed, last_build_date = parse_rss(raw_xml)
-        if last_build_date is None:
-            raise ValueError("RSS フィードの更新日時が取得できませんでした。")
-
-        # JST
-        last_build_date = last_build_date.astimezone(JST)
-        # cache upload
-        bs_xml = io.BytesIO(raw_xml.encode("utf-8"))
-        cached_url = put_rss_xml_file(
-            last_build_date=last_build_date,
-            prefix_dir=XML_LATEST_ALL_DIR_BASE,
-            file=bs_xml,
-            suffix_dir=suffix_dir,
-        ).public_url
-        logger.info(f"RSSフィードを '{cached_url}' にキャッシュしました。")
-    else:
-        raw_xml = cached_xml.read().decode("utf-8")
-        feed, last_build_date = parse_rss(raw_xml)
-        if last_build_date is None:
-            raise ValueError("RSS フィードの更新日時が取得できませんでした。")
-
-        # JST
-        last_build_date = last_build_date.astimezone(JST)
-        logger.info("キャッシュからRSSフィードを取得しました。")
+    found, hits = read_feed(fetch_rss(released_on(day)))
+    if hits > len(found):
+        logger.warning(f"NDL は {hits} 件のうち {len(found)} 件だけを返しました。")
+    items = books_released_on(found, day, size)
+    logger.info(
+        f"{day} の本: 検索結果 {len(found)} 件から {len(items)} 件を選びました。"
+    )
 
     # keyはlink
     mst_map: dict[str, MstBook] = {}
-    for entry in feed.get("entries", []):  # type: ignore
-        if entry is None:
-            continue
-
-        item = convert_to_entry_item(entry)
-        logger.info(f"item: {item}")
-
+    for item in items:
         # oai_pmh から書誌情報を取得する
         metadata: dict[str, Any] = {}
         if item.isbn != "":
@@ -169,11 +119,11 @@ def exec_fetch_rss_and_oai_pmh_workflow(
             isbn=item.isbn,
             jp_e_code=item.jp_e_code,
             link=item.link,
-            published=item.published or utcnow,
+            released=day,
             metadata=metadata,
         )
 
-        # 最大1000件でアクセス集中するため一定時間待つ
+        # 数百件でアクセスが集中するため一定時間待つ
         time.sleep(0.1)
 
     # ここで、entryMapを使って、combined masterdataを作成する
@@ -239,14 +189,8 @@ def exec_run_agent_and_tts_workflow(
         logger.error(f"masterdata の読み込みに失敗しました: {e}")
         raise e
 
-    # 以降はJSTでの処理
-    broadcasted_at_jst = broadcasted_at.astimezone(JST)
     mst_map = mst_books_loaded.root
-    past, current, future = split_books(mst_map, broadcasted_at_jst)
-    logger.info("Success to split books.")
-    logger.info(f"past: {len(past)}, current: {len(current)}, future: {len(future)}")
-
-    if must_skip(len(current)):
+    if must_skip(len(mst_map)):
         logger.info(f"{broadcasted_at} に放送可能な書籍がありませんでした。")
         return entity_radio_show.skip(radio_show_id, generation)
 
@@ -254,10 +198,8 @@ def exec_run_agent_and_tts_workflow(
     # 与えるcontextの順番を一律にするために、keyでソートする
     save_books: list[entity_radio_show.RadioShowBook] = []
     llm_context = ""
-    mst_keys = current.keys()
-    sorted_mst_keys = sorted(mst_keys)
-    for idx, mst_key in enumerate(sorted_mst_keys):
-        mst_book = current[mst_key]
+    for idx, mst_key in enumerate(sorted(mst_map)):
+        mst_book = mst_map[mst_key]
         save_books.append(
             entity_radio_show.RadioShowBook(
                 title=mst_book.title,
@@ -304,5 +246,5 @@ def exec_run_agent_and_tts_workflow(
         audio_public_url,
         script_public_url,
         save_books,
-        broadcasted_at=broadcasted_at_jst,
+        broadcasted_at=broadcasted_at,
     )

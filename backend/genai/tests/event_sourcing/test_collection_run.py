@@ -1,19 +1,29 @@
-from datetime import UTC, datetime
+import json
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 
 from src.database.firestore import db
+from src.domain.ndl_search import released_on
 from src.event_sourcing import workflows
 from src.event_sourcing.entity.radio_show import RadioShow
 
 COLLECTED_AT = datetime(2026, 12, 26, 15, 0, tzinfo=UTC)
-FEED = """<rss version="2.0"><channel><title>NDL</title>
-<lastBuildDate>Sat, 26 Dec 2026 09:00:00 +0900</lastBuildDate>
-<item><title>Title</title><link>http://example.com/1</link>
-<pubDate>Sat, 26 Dec 2026 09:00:00 +0900</pubDate></item>
-</channel></rss>"""
+LINK = "https://ndlsearch.ndl.go.jp/books/R100000137-I978404660873"
+
+
+def _search_result(issued: list[str], hits: int | None = None) -> str:
+    items = "".join(
+        f"<item><title>Book {n}</title><link>{LINK}{n}</link>"
+        f"<dcterms:issued>{day}</dcterms:issued></item>"
+        for n, day in enumerate(issued)
+    )
+    return f"""<rss xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/"
+ xmlns:dcterms="http://purl.org/dc/terms/" version="2.0"><channel>
+<openSearch:totalResults>{len(issued) if hits is None else hits}</openSearch:totalResults>
+{items}</channel></rss>"""
 
 
 @pytest.fixture(autouse=True)
@@ -29,24 +39,40 @@ def fetched(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
     def _fetch(url: str) -> str:
         urls.append(url)
-        return FEED
+        return _search_result(["2026-12-27"])
 
     stored = SimpleNamespace(
         name="private/masterdata/m.json", public_url="http://example.com/stored"
     )
     monkeypatch.setattr(workflows, "get_now", lambda: COLLECTED_AT)
-    monkeypatch.setattr(workflows, "get_closest_cached_rss_file", lambda *args: None)
     monkeypatch.setattr(workflows, "fetch_rss", _fetch)
-    monkeypatch.setattr(workflows, "put_rss_xml_file", lambda **kwargs: stored)
+    monkeypatch.setattr(
+        workflows, "get_closest_cached_oai_pmh_file", lambda *args: None
+    )
+    monkeypatch.setattr(
+        workflows, "get_metadata_by_isbn", lambda isbn: {"title": [isbn]}
+    )
+    monkeypatch.setattr(workflows, "put_oai_pmh_json", lambda *args: stored)
     monkeypatch.setattr(workflows, "put_combined_json_file", lambda *args: stored)
     monkeypatch.setattr(workflows.time, "sleep", lambda seconds: None)
     return urls
 
 
-def _collect(broadcasted_at: datetime | None = None) -> None:
-    workflows.exec_fetch_rss_and_oai_pmh_workflow(
-        "http://example.com/feed", "latest_all", "300", broadcasted_at
-    )
+@pytest.fixture
+def masterdata(monkeypatch: pytest.MonkeyPatch, fetched: list[str]) -> list[str]:
+    """Record the master data that a collection stores."""
+    contents: list[str] = []
+
+    def _put(name: str, content: str) -> SimpleNamespace:
+        contents.append(content)
+        return SimpleNamespace(name=f"private/masterdata/{name}.json")
+
+    monkeypatch.setattr(workflows, "put_combined_json_file", _put)
+    return contents
+
+
+def _collect(broadcasted_at: datetime | None = None, size: int = 300) -> None:
+    workflows.exec_fetch_rss_and_oai_pmh_workflow(size, broadcasted_at)
 
 
 def _shows() -> dict[str, dict[str, object]]:
@@ -68,6 +94,7 @@ def test_a_requested_time_decides_the_day_of_the_show(fetched: list[str]) -> Non
 
     _collect(requested)
 
+    assert fetched == [released_on(date(2026, 12, 20))]
     shows = _shows()
     assert list(shows) == ["2026-12-20"]
     assert shows["2026-12-20"]["broadcasted_at"] == requested
@@ -137,3 +164,52 @@ def test_two_collections_of_a_day_never_share_a_masterdata_file(
     assert _shows()["2026-12-27"]["masterdata_blob_path"] == (
         f"private/masterdata/{names[1]}.json"
     )
+
+
+def test_a_collection_stores_the_books_released_on_the_day_of_the_show(
+    monkeypatch: pytest.MonkeyPatch, masterdata: list[str]
+) -> None:
+    answer = _search_result(["2026-12-27", "2026-12", "2026-12-26", "2026-12-27"])
+    monkeypatch.setattr(workflows, "fetch_rss", lambda url: answer)
+
+    _collect()
+
+    assert json.loads(masterdata[0]) == {
+        f"{LINK}{n}": {
+            "title": f"Book {n}",
+            "isbn": f"978404660873{n}",
+            "jp_e_code": "",
+            "link": f"{LINK}{n}",
+            "released": "2026-12-27",
+            "metadata": {"title": [f"978404660873{n}"]},
+        }
+        for n in (0, 3)
+    }
+
+
+def test_a_collection_stores_at_most_size_books(
+    monkeypatch: pytest.MonkeyPatch, masterdata: list[str]
+) -> None:
+    answer = _search_result(["2026-12-27"] * 3)
+    monkeypatch.setattr(workflows, "fetch_rss", lambda url: answer)
+
+    _collect(size=2)
+
+    assert list(json.loads(masterdata[0])) == [f"{LINK}0", f"{LINK}1"]
+
+
+@pytest.mark.parametrize(("hits", "warned"), [(1, False), (2, True)])
+def test_hits_that_the_ndl_did_not_return_are_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    fetched: list[str],
+    hits: int,
+    warned: bool,
+) -> None:
+    answer = _search_result(["2026-12-27"], hits=hits)
+    monkeypatch.setattr(workflows, "fetch_rss", lambda url: answer)
+
+    _collect()
+
+    warnings = [r.message for r in caplog.records if r.levelname == "WARNING"]
+    assert warnings == (["NDL は 2 件のうち 1 件だけを返しました。"] if warned else [])

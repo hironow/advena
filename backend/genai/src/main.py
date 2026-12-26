@@ -9,9 +9,7 @@ from fastapi import FastAPI, Request, Response
 from pydantic import BaseModel
 
 from src import utils
-from src.blob import storage
 from src.database.firestore import db
-from src.domain import ndl_search
 from src.domain.show_production import ProductionRefusal, broadcast_time
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
@@ -202,10 +200,7 @@ async def async_task(body: AsyncTaskBody):
                     size = d.size
 
             # start latest_all workflow
-            url = ndl_search.latest_all(size=size)
-            workflows.exec_fetch_rss_and_oai_pmh_workflow(
-                url, storage.XML_LATEST_ALL_DIR_BASE, str(size), broadcasted_at
-            )
+            workflows.exec_fetch_rss_and_oai_pmh_workflow(size, broadcasted_at)
         elif body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER:
             # start latest_with_keywords_by_user for each user workflow
             pass

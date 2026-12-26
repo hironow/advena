@@ -1,8 +1,8 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 JST = ZoneInfo("Asia/Tokyo")
 
@@ -12,7 +12,8 @@ class MstBook(BaseModel):
     isbn: str
     jp_e_code: str
     link: str
-    published: datetime
+    released: date | None = None
+    published: datetime | None = Field(default=None, exclude=True)
     metadata: dict[str, Any] = {}
 
 
