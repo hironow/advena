@@ -49,6 +49,7 @@ from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
 from src.domain.ndl_search import latest_all, thumbnail
+from src.domain.show_script import extract_script_block
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.llm import agent
 from src.llm.ng_word import ng_word_list
@@ -278,7 +279,7 @@ def exec_run_agent_and_tts_workflow(
     result = agent.call_agent_with_dataset(llm_context)
     logger.info(f"agent call result: {result}")
     # parse script
-    script = agent.extract_script_block(result)
+    script = extract_script_block(result)
     if script is None:
         raise ValueError("script が取得できませんでした。")
     logger.info(f"radio show script: {script}")

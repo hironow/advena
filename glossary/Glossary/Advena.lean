@@ -106,7 +106,7 @@ def terms : List (Entry Term Ctx) := [
     defDeps := [radioShow],
     anchors := ["backend/genai/src/blob/storage.py#blob_path = f\"{RADIO_SHOW_SCRIPT_DIR}/{signature}.txt\"",
                 "backend/genai/src/event_sourcing/workflows.py#script_blob = put_tts_script_file(radio_show_id, script)",
-                "backend/genai/src/llm/agent.py#def extract_script_block"] },
+                "backend/genai/src/domain/show_script.py#def extract_script_block"] },
   { id := showAudio, label := "番組音声", context := .production,
     gloss := "番組台本を Cloud Text-to-Speech（ja-JP-Neural2-B、MP3）で読み上げた音声。public/radio_show_audio/{番組文書の ID}.mp3 に上書き保存する",
     defDeps := [showScript],

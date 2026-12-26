@@ -1,5 +1,4 @@
 import os
-import re
 
 import tenacity
 import weave
@@ -34,9 +33,6 @@ safety_settings = [
     {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_NONE"},
 ]
 
-
-# 正規表現パターン
-SCRIPT_PATTERN = re.compile(r"<script\b[^>]*>(.*?)</script>", re.DOTALL)
 
 if os.getenv("CI") == "true":
     # CI 環境では weave と Laminar を初期化しない
@@ -97,36 +93,3 @@ def call_agent_with_dataset(dataset: str) -> str:
         raise ValueError("No <think> or <script> tag found in the response.")
 
     return result
-
-
-def extract_script_block(text: str) -> str | None:
-    """
-    指定の文字列から最初に見つかった <script> タグブロック内の内容を抽出して返します。
-
-    タグ自身 (<script> および </script>) は返り値に含みません。
-    もし <script> ブロックが見つからなかった場合は None を返します。
-
-    Args:
-        text (str): 対象の文字列
-
-    Returns:
-        Optional[str]: 抽出した <script> ブロック内の内容、もしくは None
-    """
-    match = SCRIPT_PATTERN.search(text)
-    if match:
-        return match.group(1)
-    return None
-
-
-if __name__ == "__main__":
-    #     agent = get_agent()
-    #     dataset = """
-    # None
-    # """
-    #     text = "dataset: " + dataset
-    #     result = call_agent(agent, text)
-    #     print(result)
-
-    sample_text = "<script>hoge</script>"
-    extracted_content = extract_script_block(sample_text)
-    print(extracted_content)  # 出力: hoge

@@ -42,7 +42,7 @@
 | 配信打ち切り | `deadLetter` | `scripts/bind-eventarc-invoke.sh` | `subscriptionは手動で作成する` |
 | 番組台本 | `showScript` | `backend/genai/src/blob/storage.py` | `blob_path = f"{RADIO_SHOW_SCRIPT_DIR}/{signature}.txt"` |
 | 番組台本 | `showScript` | `backend/genai/src/event_sourcing/workflows.py` | `script_blob = put_tts_script_file(radio_show_id, script)` |
-| 番組台本 | `showScript` | `backend/genai/src/llm/agent.py` | `def extract_script_block` |
+| 番組台本 | `showScript` | `backend/genai/src/domain/show_script.py` | `def extract_script_block` |
 | 番組音声 | `showAudio` | `backend/genai/src/blob/storage.py` | `blob_path = f"{RADIO_SHOW_AUDIO_DIR}/{signature}.mp3"` |
 | 番組音声 | `showAudio` | `backend/genai/src/event_sourcing/workflows.py` | `audio_blob = put_tts_audio_file(radio_show_id, bs)` |
 | 番組音声 | `showAudio` | `backend/genai/src/tts/google.py` | `VOICE_NAME = "ja-JP-Neural2-B"` |
