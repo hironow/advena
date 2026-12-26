@@ -137,7 +137,6 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metad
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	JP-eコードで書誌を読むと決めた後の位置
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            released=day,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
 src/event_sourcing/workflows.py	masterdata	masterdata_name = f"{day}_{new_id()}"	anchor	結合マスタデータのファイル名。乱数を使うので shell に置く
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob is None	branch	直前の行で name を読んでいて、put_combined_json_file は None を返さないので、真にならない。#227 で消す
 src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
 src/event_sourcing/workflows.py	radioShow	entity_radio_show.new(day.isoformat(), result_blob.name, show_time)	anchor	番組対象日を文書の ID にする。日付は domain/show_production.py が決め、ここは Firestore の ID の形に直すだけ
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	creating is None	branch	別の収集が先に作ったときは、ログに残して終える。作らない判断は entity のトランザクションの中で済んでいる
@@ -176,8 +175,6 @@ src/llm/gemini_model.py	generate	not isinstance(content, list) or any(\n        
 src/llm/gemini_model.py	generate	not isinstance(part, dict)	branch	部品が dict でなければ、type を読めない
 src/llm/gemini_model.py	generate	part.get("type") != "text"	branch	文字でない部品は、この adapter では Gemini の Part に置き換えられない
 src/llm/gemini_model.py	generate	not isinstance(part, dict) or part.get("type") != "text"	branch	部品が文字の dict であることを 1 つずつ確かめる
-src/llm/gemini_model.py	generate	isinstance(content, str)	branch	get_clean_message_list に渡す content は必ず一覧なので、いまは真にならない。#227 で消す
-src/llm/gemini_model.py	generate	isinstance(content, str)	nesting	メッセージごとの繰り返しの中の位置
 src/llm/gemini_model.py	generate	part.get("type") != "text"	branch	文字でない部品は、この adapter では Gemini の Part に置き換えられない
 src/llm/gemini_model.py	generate	any(part.get("type") != "text" for part in content)	branch	smolagents が部品をまとめた後の結果を、送る前にもう一度確かめる
 src/llm/gemini_model.py	generate	any(part.get("type") != "text" for part in content)	nesting	メッセージごとの繰り返しの中の位置
@@ -244,5 +241,3 @@ src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	nesting	la
 src/main.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番の uvicorn は import するだけで通らない
 src/tts/google.py	showAudio	VOICE_NAME = "ja-JP-Neural2-B"	anchor	音声の合成に渡す声の名前。Cloud Text-to-Speech の設定なので adapter に置く
 src/tts/google.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
-src/utils.py	is_intraday	date_a.date() == date_b.date()	branch	同じ日かを比べる関数。呼び出し元が無いので #227 で消す
-src/utils.py	is_consecutive_days	date_a.date() == date_b.date() + timedelta(days=1)	branch	翌日かを比べる関数。呼び出し元が無いので #227 で消す

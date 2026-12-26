@@ -135,8 +135,6 @@ def exec_fetch_rss_and_oai_pmh_workflow(
     mst_books_json_str = mst_books.model_dump_json(indent=2)
     result_blob = put_combined_json_file(masterdata_name, mst_books_json_str)
     logger.info(f"combined masterdata を '{result_blob.name}' にアップロードしました。")
-    if result_blob is None:
-        raise ValueError("combined masterdata がアップロードできませんでした。")
 
     # Firestore recordをここで creating で作成する
     creating = entity_radio_show.new(day.isoformat(), result_blob.name, show_time)

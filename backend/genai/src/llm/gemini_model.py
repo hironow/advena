@@ -73,12 +73,9 @@ class GeminiModel(Model):
         instructions = []
         for message in cleaned:
             content = message["content"]
-            if isinstance(content, str):
-                text = content
-            else:
-                if any(part.get("type") != "text" for part in content):
-                    raise ValueError("GeminiModel supports text-only messages")
-                text = "\n".join(part["text"] for part in content)
+            if any(part.get("type") != "text" for part in content):
+                raise ValueError("GeminiModel supports text-only messages")
+            text = "\n".join(part["text"] for part in content)
             role = message["role"]
             if role == "system":
                 instructions.append(text)

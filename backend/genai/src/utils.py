@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, tzinfo
 
 
 def new_id() -> str:
@@ -36,16 +36,6 @@ def get_tz(iso_format: str) -> tzinfo | None:
     NOTE: 末尾が 'Z' の場合は UTC として解釈しない
     """
     return datetime.fromisoformat(iso_format).tzinfo
-
-
-def is_intraday(date_a: datetime, date_b: datetime) -> bool:
-    """指定引数AはBと同じ日か"""
-    return date_a.date() == date_b.date()
-
-
-def is_consecutive_days(date_a: datetime, date_b: datetime) -> bool:
-    """指定引数AはBの翌日か"""
-    return date_a.date() == date_b.date() + timedelta(days=1)
 
 
 def get_diff_days(date_a: datetime, date_b: datetime) -> int:
