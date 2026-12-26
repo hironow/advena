@@ -28,6 +28,10 @@
 | 該当なし | `noItemsDay` | production | 番組対象日に項目日時が一致する項目が 0 件のこと。制作実行はログを残して戻り、/add_radio_show は 204 を返すので配信は成功で終わり、番組文書は制作待ちのまま残る。業務上の言明は「新規出版がない日は提供されません」 | 番組対象日, 制作実行, 制作待ち |  |
 | 公開済み番組 | `publishedShow` | publication | status が created の番組文書。番組音声と番組台本の公開 URL、紹介した本、番組対象日を持ち、サインインした全聴取者に一覧で見える。取り下げる手段はコードにない | 番組文書, 番組台本, 番組音声, 番組対象日 |  |
 | 制作の中断 | `productionHalt` | operations | 制作実行が途中で止まること。依存先（Gemini、Cloud Text-to-Speech、GCS）の失敗で例外になって 500 を返す場合と、Cloud Run のリクエストやインスタンスが打ち切られる場合がある。どちらも再配信に回る。止まっている間も、再配信の回数と時刻（番組対象日を制作時刻で決める場合はその日付）は進む | 制作実行, 再配信 |  |
+| 制作権 | `productionRight` | production | 1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い | 番組文書 | 制作実行, 再配信 |
+| skipped | `showSkipped` | production | 番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける | 番組文書, 番組対象日 | 該当なし |
+| failed | `showFailed` | production | 制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ | 番組文書 | 回収処理, 配信打ち切り |
+| 回収処理 | `recoveryRun` | operations | 作成から 3 時間を過ぎ、有効な制作権の無い creating と producing の番組を failed にする処理。毎日の収集（latest_all）の始めに動く。3 時間は、再配信の窓（5 回で約 75 分）と Cloud Run のタイムアウトの上限（60 分）の合計より長い | failed, 制作権 | 収集実行 |
 | 過去日指定の収集 | `staffRerun` | operations | 運用者が /async_task に broadcasted_at を付けて呼び、過去の日の番組文書を作ること。radio_show.py のコメントが想定している。その日の番組が既にあっても作れる | 収集実行, 番組対象日 |  |
 | 聴取者 | `listener` | account | 許可されたドメインかメールアドレスの Google アカウントでサインインした人。公開済み番組の一覧を読める |  |  |
 | 利用者文書 | `userDoc` | account | users コレクションの 1 文書。サインイン時に firebase_uid で探し、無ければトランザクションの中で status=creating、version 0 で作る。/add_user が created にする。Python 側で読み出すときの移行（版 0 から 1）も creating を created に変える | 聴取者 |  |

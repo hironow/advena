@@ -7,14 +7,14 @@
 ## advena 新刊ラジオ
 
 <!-- stop-scene: ok; modelled -->
-<!-- roles-tagged: 4 -->
+<!-- roles-tagged: 5 -->
 
 停止の場面: 検査モデルにした。支える主張を下に載せる。
 
 | 役割 | 用語 |
 |---|---|
 | 資源 (Resource) | 放送枠 |
-| 仮確保 (Hold) | なし |
+| 仮確保 (Hold) | 制作権 |
 | 外部の確認 (External confirmation) | 文書作成イベント |
 | 権利 (Entitlement) | 公開済み番組 |
 | 停止 (Stop) | 制作の中断 |

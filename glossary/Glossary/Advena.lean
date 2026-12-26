@@ -18,6 +18,7 @@ inductive Term where
   | broadcastDay | broadcastSlot | radioShow | showCreating
   | docCreatedEvent | redelivery | deadLetter
   | showScript | showAudio | productionRun | noItemsDay | publishedShow | productionHalt
+  | productionRight | showSkipped | showFailed | recoveryRun
   | staffRerun | listener | userDoc | userKeyword | keywordShow | statusConvention
   deriving DecidableEq, Repr
 
@@ -136,6 +137,18 @@ def terms : List (Entry Term Ctx) := [
     defDeps := [productionRun, redelivery],
     anchors := ["backend/genai/src/main.py#logger.error(f\"/add_radio_show endpoint error: {e}\")",
                 "backend/genai/src/event_sourcing/workflows.py#raise ValueError(\"recorded が取得できませんでした。\")"] },
+  { id := productionRight, label := "制作権", role := some .hold, context := .production,
+    gloss := "1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い",
+    defDeps := [radioShow], assoc := [productionRun, redelivery] },
+  { id := showSkipped, label := "skipped", context := .production,
+    gloss := "番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける",
+    defDeps := [radioShow, broadcastDay], assoc := [noItemsDay] },
+  { id := showFailed, label := "failed", context := .production,
+    gloss := "制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ",
+    defDeps := [radioShow], assoc := [recoveryRun, deadLetter] },
+  { id := recoveryRun, label := "回収処理", context := .operations,
+    gloss := "作成から 3 時間を過ぎ、有効な制作権の無い creating と producing の番組を failed にする処理。毎日の収集（latest_all）の始めに動く。3 時間は、再配信の窓（5 回で約 75 分）と Cloud Run のタイムアウトの上限（60 分）の合計より長い",
+    defDeps := [showFailed, productionRight], assoc := [collectionRun] },
   { id := staffRerun, label := "過去日指定の収集", context := .operations,
     gloss := "運用者が /async_task に broadcasted_at を付けて呼び、過去の日の番組文書を作ること。radio_show.py のコメントが想定している。その日の番組が既にあっても作れる",
     defDeps := [collectionRun, broadcastDay],
