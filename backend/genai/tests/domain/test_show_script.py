@@ -1,4 +1,19 @@
-from src.domain.show_script import extract_script_block
+import pytest
+
+from src.domain.show_script import extract_script_block, lacks_answer_tags
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        ("no tag", True),
+        ("<think>why</think>", False),
+        ("<script>hello</script>", False),
+        ("<think>why</think><script>hello</script>", False),
+    ],
+)
+def test_lacks_answer_tags(response: str, expected: bool) -> None:
+    assert lacks_answer_tags(response) is expected
 
 
 def test_extract_script_block_found():

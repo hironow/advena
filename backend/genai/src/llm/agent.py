@@ -13,6 +13,7 @@ from tenacity import (
     wait_exponential,
 )
 
+from src.domain.show_script import lacks_answer_tags
 from src.llm.config import INSTRUCTION_PROMPT
 from src.llm.gemini_model import GeminiModel
 from src.logger import logger
@@ -90,8 +91,7 @@ def call_agent_with_dataset(dataset: str) -> str:
     text = "### dataset: \n" + dataset
     result = my_agent.run(task=text, stream=False)
 
-    # thinkタグもscriptタグもない場合は再試行
-    if isinstance(result, str) and "<think>" not in result and "<script>" not in result:
+    if isinstance(result, str) and lacks_answer_tags(result):
         raise ValueError("No <think> or <script> tag found in the response.")
 
     return result

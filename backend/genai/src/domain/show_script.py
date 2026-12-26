@@ -3,6 +3,10 @@ import re
 SCRIPT_PATTERN = re.compile(r"<script\b[^>]*>(.*?)</script>", re.DOTALL)
 
 
+def lacks_answer_tags(response: str) -> bool:
+    return "<think>" not in response and "<script>" not in response
+
+
 def extract_script_block(text: str) -> str | None:
     """
     指定の文字列から最初に見つかった <script> タグブロック内の内容を抽出して返します。
