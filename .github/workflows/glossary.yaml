@@ -56,4 +56,7 @@ jobs:
           tar -xf "$RUNNER_TEMP/quint_evaluator.tar.gz" -C "$HOME/.quint/rust-evaluator-${EVALUATOR_VERSION}"
 
       - name: Run the glossary gate
+        env:
+          # A check that ends without a verdict fails here. The default of 5 is for a shared machine.
+          QUINT_VERIFY_ATTEMPTS: '1'
         run: just glossary check

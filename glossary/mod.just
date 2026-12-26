@@ -8,6 +8,9 @@ quint_version := trim(read("quint-version"))
 quint := env("QUINT", "bunx @informalsystems/quint@" + quint_version)
 seed := "0x5eed"
 
+# Who starts the Apalache server: Quint (quint), or these recipes (manage).
+apalache_server := if env("QUINT_APALACHE_SERVER", "") != "" { env("QUINT_APALACHE_SERVER") } else if os() == "windows" { "manage" } else { "quint" }
+
 # List the tasks
 default:
     @just --list
@@ -56,6 +59,8 @@ question-check:
 control-check:
     #!/usr/bin/env bash
     set -euo pipefail
+    # A git hook exports GIT_DIR, and git then takes this folder for the top of the work tree.
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     declared="$(lake exe claims control)"
     echo "control-check: the control is declared $declared"
     [[ "$declared" == run ]] || exit 0
@@ -71,25 +76,96 @@ control-check:
         found=1
       fi
     done
+    # A project copied into another repository as one commit carries its history as a bundle: the same rule,
+    # applied in that history, for experiments whose files are the bundle tip's, byte for byte.
+    bundle=experiments/source-history.bundle
+    if [[ $found == 0 && -f "$bundle" ]]; then
+      heads="$(git bundle list-heads "$bundle")" || { echo "control-check: $bundle is not a readable bundle" >&2; exit 1; }
+      [[ -n "$heads" && "$(wc -l <<<"$heads")" -eq 1 ]] || { echo "control-check: $bundle must name exactly one head" >&2; exit 1; }
+      git bundle verify -q "$bundle" >/dev/null 2>&1 || { echo "control-check: $bundle does not verify" >&2; exit 1; }
+      bare="$(mktemp -d)"
+      trap 'rm -rf "$bare"' EXIT
+      git init -q --bare "$bare"
+      git --git-dir="$bare" fetch -q "$PWD/$bundle" "${heads#* }:refs/tip"
+      tip="$(git --git-dir="$bare" rev-parse refs/tip)"
+      for protocol in experiments/*/protocol.md; do
+        [[ -f "$protocol" ]] || continue
+        result="${protocol%protocol.md}result.md"
+        [[ -f "$result" ]] || continue
+        same=1
+        for file in "$protocol" "$result"; do
+          at_tip="$(git --git-dir="$bare" rev-parse -q --verify "refs/tip:$file" || true)"
+          here="$(git hash-object "$file")"
+          [[ -n "$at_tip" && "$at_tip" == "$here" ]] || same=0
+        done
+        [[ $same == 1 ]] || continue
+        p="$(git --git-dir="$bare" log --diff-filter=A --format=%H refs/tip -- "$protocol" | tail -n 1)"
+        r="$(git --git-dir="$bare" log --diff-filter=A --format=%H refs/tip -- "$result" | tail -n 1)"
+        if [[ -n "$p" && -n "$r" && "$p" != "$r" ]] && git --git-dir="$bare" merge-base --is-ancestor "$p" "$r"; then
+          echo "control-check: $(dirname "$protocol"): protocol.md was committed before result.md in the history in $bundle (tip $tip)"
+          found=1
+        fi
+      done
+    fi
     [[ $found == 1 ]] || { echo "control-check: the control is declared .run, but no experiments/<name>/ has protocol.md committed before result.md" >&2; exit 1; }
+
+# `quint verify`, through the one entry every check uses. Quint starts the Apalache server it needs by
+# itself, except on Windows: there it spawns apalache-mc.bat without a shell, which Node and Bun refuse
+# (EINVAL). On Windows with-apalache starts it instead. QUINT_APALACHE_SERVER=manage forces this path
+# elsewhere (CI and the skill's tests use it); =quint leaves the server to Quint.
+# Quint uses any server on its port without asking its version, and another repository's Quint may want
+# another Apalache. So each run takes a free port. APALACHE_PORT names one instead, and a server already
+# listening there is used and left running. APALACHE_WAIT_SECONDS overrides the managed wait (60 s).
+[positional-arguments]
+quint-verify *args:
+    @{{quote(just_executable())}} --justfile {{quote(source_file())}} --working-directory {{quote(source_directory())}} with-apalache bash -c {{quote(quint + ' verify --server-endpoint="localhost:$APALACHE_PORT" "$@"')}} quint-verify "$@"
+
+# Run a command with APALACHE_PORT set. Where the recipes start the server, it listens there until the command
+# ends: started with java and stopped again, unless one was there already.
+[private]
+[positional-arguments]
+with-apalache *command:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    accepts() { (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; }
+    port="${APALACHE_PORT:-}"
+    if [[ -z "$port" ]]; then
+      # Below 32768, where Linux starts to hand out ports to outgoing connections.
+      port=$((20000 + RANDOM % 12768))
+      while accepts; do port=$((20000 + RANDOM % 12768)); done
+    fi
+    export APALACHE_PORT="$port"
+    if [[ "{{apalache_server}}" != manage ]]; then
+      exec "$@"
+    fi
+    wait_s="${APALACHE_WAIT_SECONDS:-60}"
+    started=""
+    stop() { if [[ -n "$started" ]]; then kill "$started" 2>/dev/null || true; fi; }
+    trap stop EXIT
+    if ! accepts; then
+      # The Apalache version the pinned Quint asks for, as `quint verify --help` prints it. The help
+      # follows the locale (`default:` is `デフォルト:` in Japanese), so look for the quoted version.
+      version="$({{quint}} verify --help | awk '/--apalache-version/ {seen=1} seen && match($0, /"[0-9]+\.[0-9]+\.[0-9]+[^"]*"/) {print substr($0, RSTART + 1, RLENGTH - 2); exit}')"
+      [[ -n "$version" ]] || { echo "quint-verify: cannot read the Apalache version from 'quint verify --help'" >&2; exit 1; }
+      jar="$HOME/.quint/apalache-dist-$version/apalache/lib/apalache.jar"
+      # Quint would fetch a missing distribution from GitHub with no checksum. Do not let it.
+      [[ -f "$jar" ]] || { echo "quint-verify: $jar is missing. Put the checked Apalache $version distribution there first" >&2; exit 1; }
+      java -Xmx4096m -jar "$jar" server --port="$port" >/dev/null 2>&1 &
+      started=$!
+      for ((i = 0; i < wait_s; i++)); do accepts && break; sleep 1; done
+      accepts || { echo "quint-verify: the Apalache server did not accept connections on port $port within ${wait_s}s" >&2; exit 1; }
+    fi
+    "$@"
 
 # Quint: typecheck, run the scripted tests (each line of Spec/tests.txt), then check every claim in the glossaries.
 spec-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Run TLC through Quint. Another verification on this machine can still hold Apalache's port, and a run
-    # can end without a verdict; wait and retry. A real error (a type error) still fails after the retries.
-    verify() {
-      local out rc n
-      for n in 1 2 3 4 5; do
-        out="$({{quint}} verify --backend tlc "$@" 2>&1)" && rc=0 || rc=$?
-        # Finished with a verdict: done. No verdict (a busy port, a dropped connection): ask again.
-        if rg -q '^\[(ok|violation)\]' <<<"$out" && ! rg -q 'Address already in use' <<<"$out"; then break; fi
-        sleep $((n * 3))
-      done
-      printf '%s\n' "$out"
-      return "$rc"
-    }
+    export QUINT_VERIFY_ATTEMPTS="${QUINT_VERIFY_ATTEMPTS-5}"
+    if [[ ! "$QUINT_VERIFY_ATTEMPTS" =~ ^[1-9][0-9]*$ ]]; then
+      echo "spec-check: QUINT_VERIFY_ATTEMPTS must be a positive integer (got '$QUINT_VERIFY_ATTEMPTS')" >&2
+      exit 1
+    fi
     actual="$({{quint}} --version)"
     if [[ "$actual" != "{{quint_version}}" ]]; then
       echo "spec-check: quint {{quint_version}} is required (found $actual)" >&2
@@ -103,6 +179,33 @@ spec-check:
       # Several samples: a scripted run that passes through a random choice then fails every time, not once in a while.
       {{quint}} test --max-samples=20 --main="$main" "$file"
     done < Spec/tests.txt
+    just=({{quote(just_executable())}} --justfile {{quote(source_file())}} --working-directory {{quote(source_directory())}})
+    # One server for all claims: it takes longer to start than to check a small model.
+    if [[ "{{apalache_server}}" == manage ]]; then
+      "${just[@]}" with-apalache "${just[@]}" claims-check
+    else
+      "${just[@]}" claims-check
+    fi
+
+# Every claim in the glossaries has the verdict it states.
+[private]
+claims-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Run TLC through Quint. Another verification on this machine can still hold Apalache's port, and a run
+    # can end without a verdict; wait and retry. A real error (a type error) still fails after the retries.
+    # QUINT_VERIFY_ATTEMPTS (default 5) sets how many times; CI, where nothing else holds the port, sets 1.
+    verify() {
+      local out rc n
+      for ((n = 1; n <= QUINT_VERIFY_ATTEMPTS; n++)); do
+        out="$({{quote(just_executable())}} --justfile {{quote(source_file())}} --working-directory {{quote(source_directory())}} quint-verify --backend tlc "$@" 2>&1)" && rc=0 || rc=$?
+        # Finished with a verdict: done. No verdict (a busy port, a dropped connection): ask again.
+        if rg -q '^\[(ok|violation)\]' <<<"$out" && ! rg -q 'Address already in use' <<<"$out"; then break; fi
+        if ((n < QUINT_VERIFY_ATTEMPTS)); then sleep $((n * 3)); fi
+      done
+      printf '%s\n' "$out"
+      return "$rc"
+    }
     # Several claims may cite the same check as evidence; run each distinct check once.
     claims="$(lake exe claims gate | awk '!seen[$0]++')"
     [[ -n "$claims" ]] || { echo "spec-check: the list of claims is empty" >&2; exit 1; }
@@ -176,9 +279,14 @@ generated-check:
 anchor-check:
     #!/usr/bin/env bash
     set -euo pipefail
+    # A git hook exports GIT_DIR, and git then takes this folder for the top of the work tree.
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
     # The repository root: the top of the git work tree, unless that tree ignores this folder.
     root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
     if git -C "$root" check-ignore -q "$(pwd)" 2>/dev/null; then root="$(pwd)"; fi
+    # Read the list first. In a process substitution a failing command would end the loop with
+    # no anchors, and the check would pass without having looked at anything.
+    anchors="$(lake exe claims anchors)"
     fail=0
     count=0
     while IFS=$'\t' read -r term anchor; do
@@ -202,7 +310,7 @@ anchor-check:
         rg -qF -- "$needle" "$root/$path" \
           || { echo "anchor-check: $term: '$needle' no longer occurs in $path" >&2; fail=1; }
       fi
-    done < <(lake exe claims anchors)
+    done <<<"$anchors"
     [[ "$fail" -eq 0 ]] && echo "anchor-check: $count anchors resolve"
     exit "$fail"
 
@@ -239,27 +347,27 @@ migration-check:
     [[ "$fail" -eq 0 ]] && echo "migration-check: $total legacy terms accounted for"
     exit "$fail"
 
-# Run generated-check in git's pre-commit hook
+# Run generated-check in git's pre-commit hook. Only at the top of the project's own repository: from a
+# folder inside a larger one, git would take the hooks of that repository from a folder that is not there.
 install-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "$(git rev-parse --show-toplevel)" -ef . ]] || { echo "install-hooks: run it at the top of the project's own git repository" >&2; exit 1; }
     git config core.hooksPath .githooks
 
 # Only where this repository holds the source of the provable-glossary skill: refresh the skill's copies
 skill-sync:
     #!/usr/bin/env bash
     set -euo pipefail
-    [[ -f skills/sync.py ]] || { echo "skill-sync: no skill source here"; exit 0; }
-    python3 -I skills/sync.py write
-
-# Only where this repository holds the source of the provable-glossary skill: copy it into a checkout of the skills repository
-skill-export repo:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [[ -f skills/sync.py ]] || { echo "skill-export: no skill source here"; exit 0; }
-    python3 -I skills/sync.py export "{{repo}}"
+    [[ -f skill-tools/sync.py ]] || { echo "skill-sync: no skill source here"; exit 0; }
+    python3 -I skill-tools/sync.py write
 
 # Only where this repository holds the source of the provable-glossary skill: the copies are up to date
 skill-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    [[ -f skills/sync.py ]] || exit 0
-    python3 -I skills/sync.py check
+    [[ -f skill-tools/sync.py ]] || exit 0
+    python3 -I skill-tools/sync.py check
+    python3 -I skill-tools/tests/test_anchor_check.py
+    python3 -I skill-tools/tests/test_control_check.py
+    python3 -I skill-tools/tests/test_windows.py
