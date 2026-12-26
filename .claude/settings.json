@@ -9,7 +9,27 @@
             "command": "uv run --no-project --quiet python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect_generated.py\""
           }
         ]
+      },
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.tbd/bin/tbd\" guard-tool"
+          }
+        ]
       }
+    ]
+  },
+  "env": {
+    "TBD_AGENT": "claude-code"
+  },
+  "permissions": {
+    "deny": [
+      "Bash(gh pr create:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)"
     ]
   }
 }

@@ -1,24 +1,11 @@
 name: Test
 
+# tbd-queue.yaml calls this for each change before it lands.
 on:
-  push:
-    branches:
-      - main
-      - develop
-  # DO NOT use pull_request_target, use pull_request
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches:
-      - main
-      - develop
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-test
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   frontend:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -49,7 +36,6 @@ jobs:
         working-directory: ./frontend/web
 
   backend:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     permissions:
       contents: 'read'

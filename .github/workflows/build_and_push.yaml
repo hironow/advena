@@ -1,16 +1,11 @@
 name: Build and Push
 
+# Each image adds storage cost in Artifact Registry, so nothing is pushed when a change lands.
+# A manual run pushes the dev images. A v* release tag pushes the prd images.
 on:
+  workflow_dispatch:
   push:
-    branches:
-      - main
-      - develop
-  # DO NOT use pull_request_target, use pull_request
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches:
-      - main
-      - develop
+    tags: ["v*"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-build
@@ -18,7 +13,6 @@ concurrency:
 
 jobs:
   frontend:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: 'read'
@@ -65,7 +59,7 @@ jobs:
 
       # build/push steps inlined from mise tasks fe:build:* / fe:push:*
       - name: Run build dev
-        if: github.ref == 'refs/heads/develop'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eo pipefail
           docker build --platform linux/amd64 -f Dockerfile.dev -t frontend-advena-dev .
@@ -74,7 +68,7 @@ jobs:
           DOTENV_PRIVATE_KEY_DEV: ${{ secrets.FRONTEND_WEB_DOTENV_PRIVATE_KEY_DEV }}
 
       - name: Run build prd
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           set -eo pipefail
           docker build --platform linux/amd64 -f Dockerfile.prd -t frontend-advena-prd .
@@ -83,12 +77,10 @@ jobs:
           DOTENV_PRIVATE_KEY_PRD: ${{ secrets.FRONTEND_WEB_DOTENV_PRIVATE_KEY_PRD }}
 
       - name: Run push dev
-        if: github.ref == 'refs/heads/develop'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eo pipefail
-          BRANCH=$(git symbolic-ref --short HEAD)
-          COMMIT=$(git describe --tags --always)
-          TAG="${BRANCH}-${COMMIT}-dev"
+          TAG="${GITHUB_REF_NAME}-$(git rev-parse --short HEAD)-dev"
           NAME="us-central1-docker.pkg.dev/advena-dev/advena/frontend-advena:${TAG}"
           echo "Deploying ${NAME}"
           docker tag frontend-advena-dev:latest "${NAME}"
@@ -96,12 +88,10 @@ jobs:
         working-directory: ./frontend/web
 
       - name: Run push prd
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           set -eo pipefail
-          BRANCH=$(git symbolic-ref --short HEAD)
-          COMMIT=$(git describe --tags --always)
-          TAG="${BRANCH}-${COMMIT}-prd"
+          TAG="${GITHUB_REF_NAME}-$(git rev-parse --short HEAD)-prd"
           NAME="us-central1-docker.pkg.dev/advena-dev/advena/frontend-advena:${TAG}"
           echo "Deploying ${NAME}"
           docker tag frontend-advena-prd:latest "${NAME}"
@@ -110,7 +100,6 @@ jobs:
 
 
   backend:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     permissions:
       contents: 'read'
@@ -154,7 +143,7 @@ jobs:
 
       # build/push steps inlined from mise tasks be:build:* / be:push:*
       - name: Run build dev
-        if: github.ref == 'refs/heads/develop'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eo pipefail
           docker build --platform linux/amd64 -f Dockerfile.dev -t backend-advena-dev .
@@ -162,7 +151,7 @@ jobs:
         # not use dotenvx .env.keys for build
 
       - name: Run build prd
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           set -eo pipefail
           docker build --platform linux/amd64 -f Dockerfile.prd -t backend-advena-prd .
@@ -170,12 +159,10 @@ jobs:
         # not use dotenvx .env.keys for build
 
       - name: Run push dev
-        if: github.ref == 'refs/heads/develop'
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -eo pipefail
-          BRANCH=$(git symbolic-ref --short HEAD)
-          COMMIT=$(git describe --tags --always)
-          TAG="${BRANCH}-${COMMIT}-dev"
+          TAG="${GITHUB_REF_NAME}-$(git rev-parse --short HEAD)-dev"
           NAME="us-central1-docker.pkg.dev/advena-dev/advena/backend-advena:${TAG}"
           echo "Deploying ${NAME}"
           docker tag backend-advena-dev:latest "${NAME}"
@@ -183,12 +170,10 @@ jobs:
         working-directory: ./backend/genai
 
       - name: Run push prd
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push'
         run: |
           set -eo pipefail
-          BRANCH=$(git symbolic-ref --short HEAD)
-          COMMIT=$(git describe --tags --always)
-          TAG="${BRANCH}-${COMMIT}-prd"
+          TAG="${GITHUB_REF_NAME}-$(git rev-parse --short HEAD)-prd"
           NAME="us-central1-docker.pkg.dev/advena-dev/advena/backend-advena:${TAG}"
           echo "Deploying ${NAME}"
           docker tag backend-advena-prd:latest "${NAME}"

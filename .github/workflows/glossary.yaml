@@ -3,25 +3,12 @@ name: Glossary
 # The provable glossary (glossary/): Lean proofs, Quint model checks, generated documents, and the
 # code anchors of every term. A code change that renames or removes an anchored declaration fails here.
 
+# tbd-queue.yaml calls this for each change before it lands.
 on:
-  push:
-    branches:
-      - main
-      - develop
-  # DO NOT use pull_request_target, use pull_request
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches:
-      - main
-      - develop
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-glossary
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   check:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     permissions:
       contents: read

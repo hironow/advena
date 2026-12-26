@@ -1,6 +1,6 @@
 # advena
 
-[![Build and Push](https://github.com/hironow/advena/actions/workflows/build_and_push.yaml/badge.svg)](https://github.com/hironow/advena/actions/workflows/build_and_push.yaml) [![Test](https://github.com/hironow/advena/actions/workflows/test.yaml/badge.svg)](https://github.com/hironow/advena/actions/workflows/test.yaml)
+![trunk-based: queue](.tbd/badge.svg) [![tbd-trunk](https://github.com/hironow/advena/actions/workflows/tbd-trunk.yaml/badge.svg)](https://github.com/hironow/advena/actions/workflows/tbd-trunk.yaml) [![Build and Push](https://github.com/hironow/advena/actions/workflows/build_and_push.yaml/badge.svg)](https://github.com/hironow/advena/actions/workflows/build_and_push.yaml)
 
 <p align="center">
     コードネーム: advena アドヴェナ

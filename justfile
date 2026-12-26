@@ -2,7 +2,16 @@ VP := env("VP", "vp")
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-check: check-test-types lint-workflows frontend-install backend-install frontend-format backend-format frontend-test backend-test glossary::check
+check: check-fast glossary::check
+
+# Everything but the proofs and the model checks, which take minutes. `tbd land` runs it before each push.
+check-fast: check-test-types lint-workflows frontend-install backend-install frontend-format backend-format frontend-test backend-test glossary::anchor-check
+
+# Seconds that each job of a workflow waited and ran, at p50 and p95: `just ci-times tbd-queue.yaml`
+ci-times workflow runs="150":
+    gh run list --workflow {{workflow}} --limit {{runs}} --json databaseId --jq '.[].databaseId' \
+      | xargs -P 8 -I '{}' gh api 'repos/{owner}/{repo}/actions/runs/{}/jobs?filter=all' --jq '.jobs[] | select(.conclusion == "success" or .conclusion == "failure")' \
+      | jq -rs 'def at(p): sort | .[((length * p) | ceil) - 1]; def secs(a; b): (b | fromdate) - (a | fromdate); group_by(.name)[] | [.[0].name, "runs", length, "wait", (map(secs(.created_at; .started_at)) | at(0.5), at(0.95)), "run", (map(secs(.started_at; .completed_at)) | at(0.5), at(0.95))] | @tsv'
 
 lint-workflows:
     actionlint .github/workflows/*.yaml
