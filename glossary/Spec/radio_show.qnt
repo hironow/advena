@@ -1,6 +1,9 @@
-// advena の番組制作: 現行コードと、その修正の提案
+// advena の番組制作: 方針の 4 条項を入れる前のコードと、入れた後の現行コード
 //
-// 現行コード (スイッチがすべて false) は、状態を変える書き込みと読み取りごとに 1 つの action を持つ。
+// スイッチがすべて false なら方針を入れる前のコード、すべて true なら現行コード (2026-12-26 に採用)。
+// 状態を変える書き込みと読み取りごとに 1 つの action を持つ。
+// 下のファイル名と行番号は、方針を入れる前のコード (commit b9978c5) のもの。
+// 現行コードとの違いは docs/production-policy.md の「コードとの対応」に書く。
 //   collect      収集実行 (main.py の /async_task → workflows.exec_fetch_rss_and_oai_pmh_workflow → radio_show.new)
 //   deliver      Pub/Sub が文書作成イベントを /add_radio_show に push する (scripts/bind-eventarc-invoke.sh)
 //   check        /add_radio_show が status を読み、番組対象日の項目を選ぶ (main.py:124-140, workflows.py:241-252)
@@ -18,14 +21,14 @@
 //     再配信は前の実行の後に回る (Dockerfile.prd, main.py:136)。Cloud Run の台数の設定はリポジトリにない。
 //   - 再配信の上限はモデルでは 2 回 (Pub/Sub の既定値はもっと多い)。
 //
-// 提案のスイッチ:
+// 方針のスイッチ:
 //   FIX_DAY   作成時に JST の番組対象日を決めて保存し、文書の ID をその日から作る (同じ日の文書は 1 つだけ作れる)
-//   FENCE     status の確認をトランザクションにし、制作権を世代番号つきで取る。台本と音声は世代ごとのパスに書き、
+//   FENCE     status の確認をトランザクションにし、制作権を世代番号つきで取る。台本と音声は制作実行ごとのパスに書き、
 //             公開はその世代がまだ制作権を持つときだけ成功する。制作権には期限 (リース) がある
 //   TERMINAL  該当なしの番組を skipped にする
 //   SWEEP     未完了 (creating / producing) で、配信待ちも有効なリースも、その番組を扱う実行もない番組を
-//             failed にする回収処理。実際には「作成から、再配信の窓と Cloud Run のリクエストタイムアウトより
-//             長く経った」で判定し、Cloud Scheduler で定期的に動かす想定。
+//             failed にする回収処理。コードは「作成から 3 時間を過ぎ、有効なリースが無い」で判定し、
+//             毎日の収集の始めに動かす。
 module radio {
   const FIX_DAY: bool
   const FENCE: bool
@@ -54,7 +57,7 @@ module radio {
     dead: bool,        // 配信打ち切り (dead letter)
     gen: int,          // FENCE: 制作権の世代
     lease: bool,       // FENCE: 制作権の期限がまだ切れていない
-    pubSlot: int,      // 公開した台本と音声のパスの世代 (現行コードでは常に 0)
+    pubSlot: int,      // 公開した台本と音声のパスの世代 (FENCE が無ければ常に 0)
     pubScript: str,    // 公開した時点で台本のパスにあった内容を書いた実行
     pubAudio: str,     // 公開した時点で音声のパスにあった内容を書いた実行
     pubDay: int,       // 公開した番組の broadcasted_at
@@ -126,7 +129,7 @@ module radio {
     else
       (d, { ...e, pc: "selected", day: targetOf(d, t) })
 
-  // 公開してよいか。現行コードは何も確かめない
+  // 公開してよいか。FENCE が無ければ何も確かめない
   pure def mayPublish(d: Doc, e: Exec): bool =
     not(FENCE) or (d.status == "producing" and d.gen == e.gen)
 
@@ -317,7 +320,7 @@ module radio {
   temporal Liveness = fairness implies eventuallyTerminal
 }
 
-// 現行コード、番組 1 つ、実行枠 2 つ
+// 方針を入れる前のコード、番組 1 つ、実行枠 2 つ
 module code1 {
   import radio(FIX_DAY = false, FENCE = false, TERMINAL = false, SWEEP = false,
                SHOWS = Set("s1"), RUNS = Set("r1", "r2")).*
@@ -357,7 +360,7 @@ module code1 {
       .expect(docs.get("s1").pubDay == 2 and not(dayAsIntended))
 }
 
-// 現行コード、番組 2 つ、実行枠 1 つ (1 日 1 本を見る)
+// 方針を入れる前のコード、番組 2 つ、実行枠 1 つ (1 日 1 本を見る)
 module code2 {
   import radio(FIX_DAY = false, FENCE = false, TERMINAL = false, SWEEP = false,
                SHOWS = Set("s1", "s2"), RUNS = Set("r1")).*
@@ -370,7 +373,7 @@ module code2 {
       .expect(not(onePerDay))
 }
 
-// 提案 (4 つのスイッチすべて)、番組 1 つ、実行枠 2 つ
+// 現行コード (4 つのスイッチすべて)、番組 1 つ、実行枠 2 つ
 module proposal1 {
   import radio(FIX_DAY = true, FENCE = true, TERMINAL = true, SWEEP = true,
                SHOWS = Set("s1"), RUNS = Set("r1", "r2")).*
@@ -400,7 +403,7 @@ module proposal1 {
       .expect(docs.get("s1").status == "skipped")
 }
 
-// 提案、番組 2 つ、実行枠 1 つ
+// 現行コード、番組 2 つ、実行枠 1 つ
 module proposal2 {
   import radio(FIX_DAY = true, FENCE = true, TERMINAL = true, SWEEP = true,
                SHOWS = Set("s1", "s2"), RUNS = Set("r1")).*
@@ -414,7 +417,7 @@ module proposal2 {
       .expect(docs.get("s1").storedDay == 1 and docs.get("s2").storedDay == 2)
 }
 
-// 提案から 1 点だけを除いたもの (方針案の各条項が要ることを見る)
+// 現行コードから 1 点だけを除いたもの (方針の各条項が要ることを見る)
 
 // 回収処理を除く
 module noSweep1 {

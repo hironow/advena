@@ -8,7 +8,7 @@ import Glossary.Claim
 
 開始点 B: 用語はコード（backend/genai, frontend/web, scripts）から起こした。
 各用語の anchors は、その用語を実現している場所を指す。コードが変わると `just glossary check` が落ちる。
-主張は「現行コードでは」と「提案では」を区別して書く。提案は Quint のモデルの中だけにあり、コードは変えていない。
+主張は「方針を入れる前のコードでは」と「現行コードでは」を区別して書く。方針は 2026-12-26 に採用した番組制作の 4 条項（docs/production-policy.md）。
 -/
 
 namespace Glossary.Advena
@@ -143,7 +143,7 @@ def terms : List (Entry Term Ctx) := [
                 "backend/genai/src/main.py#entity_radio_show.return_production_right(radio_show_id, right.generation)",
                 "backend/genai/src/event_sourcing/workflows.py#raise ValueError(\"recorded が取得できませんでした。\")"] },
   { id := productionRight, label := "制作権", role := some .hold, context := .production,
-    gloss := "1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い",
+    gloss := "1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の見積もり（長くて約 27 分）より長い",
     defDeps := [radioShow], assoc := [productionRun, redelivery],
     anchors := ["backend/genai/src/domain/show_production.py#def take_production_right(",
                 "backend/genai/src/domain/show_production.py#LEASE = timedelta(minutes=30)",
@@ -208,10 +208,11 @@ theorem terms_wellFormed : WellFormed terms := check_sound _ (by decide)
 
 /-! ## 状態 creating の多義性（パターン 2）
 
-コードの番組文書の状態は 2 つしかない（radio_show.py の `Literal["creating"] | Literal["created"]` の写し）。
-番組文書が実際に置かれうる状況は、コードを読むと 5 つに分かれる。そのうち 4 つが同じ creating になる。 -/
+2026-12-26 に採用した方針を入れる前のコードには、番組文書の状態が 2 つしかなかった（当時の radio_show.py の写し）。
+番組文書が実際に置かれうる状況は、当時のコードを読むと 5 つに分かれる。そのうち 4 つが同じ creating になる。
+今の状態は producing、skipped、failed を加えた 5 つ。 -/
 
-/-- radio_show.py の status の写し。 -/
+/-- 方針を入れる前の radio_show.py の status の写し。 -/
 inductive DocStatus where
   | creating | created
   deriving DecidableEq, Repr
@@ -230,7 +231,7 @@ inductive Situation where
   | published
   deriving DecidableEq, Repr
 
-/-- 各状況で文書が持つ status（radio_show.new は creating で作り、publish だけが created にする）。 -/
+/-- 各状況で文書が持つ status（方針を入れる前。new は creating で作り、publish だけが created にする）。 -/
 def statusOf : Situation → DocStatus
   | .published => .created
   | .awaitingDelivery | .inProduction | .noItemsAcked | .deadLettered => .creating
@@ -255,10 +256,10 @@ theorem creating_is_overloaded : ¬ StatusTellsProgress := by
 
 /-! ## 番組対象日の決まり方
 
-workflows.py の exec_run_agent_and_tts_workflow は、番組文書の broadcasted_at が無ければ、
-制作実行を始めた時刻の JST 日付を番組対象日にする。日付は 1 始まりの通し番号で表す。 -/
+方針を入れる前の exec_run_agent_and_tts_workflow は、番組文書の broadcasted_at が無ければ、
+制作実行を始めた時刻の JST 日付を番組対象日にしていた。日付は 1 始まりの通し番号で表す。 -/
 
-/-- 番組対象日の決め方の写し。`stored` は番組文書の broadcasted_at、`productionDay` は制作実行を始めた日。 -/
+/-- 方針を入れる前の、番組対象日の決め方の写し。`stored` は番組文書の broadcasted_at、`productionDay` は制作実行を始めた日。 -/
 def targetDay (stored : Option Nat) (productionDay : Nat) : Nat := stored.getD productionDay
 
 /-- 番組対象日が番組文書だけで決まる（いつ制作しても同じ日になる）、という命題。 -/
@@ -273,10 +274,11 @@ theorem day_depends_on_production_time : ¬ DayFixedByDocument := by
 /-! ## モデルへの参照
 
 Spec/radio_show.qnt のモジュール:
-- code1: 現行コード、番組 1 つ、実行枠 2 つ（2 つの実行が同じ番組を並行に扱える）
-- code2: 現行コード、番組 2 つ、実行枠 1 つ
-- proposal1, proposal2: 提案の 4 点（作成時に日付を固定、世代つきの制作権、skipped、回収処理）を入れたもの。規模は code1, code2 と同じ
-- noSweep1: 提案から回収処理だけを除いたもの
+- code1: 方針を入れる前のコード、番組 1 つ、実行枠 2 つ（2 つの実行が同じ番組を並行に扱える）
+- code2: 方針を入れる前のコード、番組 2 つ、実行枠 1 つ
+- proposal1, proposal2: 現行コード。方針の 4 条項（作成時に日付を固定、世代つきの制作権、skipped、回収処理）を入れたもの。規模は code1, code2 と同じ。名前は、方針が案だった頃のまま（対照実験の記録がこの名前を使う）
+- noSweep1, noFixDay1, noFixDay2, noFence1, noTerminal1: 現行コードから条項を 1 つだけ除いたもの
+モデルとコードの違いは docs/production-policy.md の「コードとの対応」にある。
 どれも JST の日付 2 日、再配信は 2 回まで。
 
 Spec/account.qnt: 同じ firebase_uid での 2 つのサインイン。 -/
@@ -296,68 +298,68 @@ def claims : List (Claim Term) := [
     verdict := .proved,
     evidence := .lean "Glossary.Advena.terms_wellFormed" (WellFormed terms) terms_wellFormed },
   { about := [showCreating, noItemsDay, deadLetter, productionRun],
-    statement := "現行コードでは、番組文書の status だけで、その番組がまだ公開に向けて進むのか、もう誰も扱わないのかを判別できる（status の写しと、コードから分けた 5 つの状況についての主張）",
+    statement := "方針を入れる前のコードでは、番組文書の status だけで、その番組がまだ公開に向けて進むのか、もう誰も扱わないのかを判別できる（当時の status の写しと、当時のコードから分けた 5 つの状況についての主張）",
     verdict := .counterexample,
     evidence := .leanRefutes "Glossary.Advena.creating_is_overloaded" StatusTellsProgress creating_is_overloaded },
   { about := [broadcastDay, radioShow, productionRun],
-    statement := "現行コードでは、番組対象日は番組文書だけで決まり、いつ制作しても同じ日になる（番組対象日の決め方の写しについての主張）",
+    statement := "方針を入れる前のコードでは、番組対象日は番組文書だけで決まり、いつ制作しても同じ日になる（番組対象日の決め方の写しについての主張）",
     verdict := .counterexample,
     evidence := .leanRefutes "Glossary.Advena.day_depends_on_production_time" DayFixedByDocument day_depends_on_production_time },
-  -- 現行コード
+  -- 方針を入れる前のコード
   { about := [broadcastSlot, publishedShow, collectionRun, staffRerun],
-    statement := "現行コードでは、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ、2 日、再配信 2 回まで）",
+    statement := "方針を入れる前のコードでは、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ、2 日、再配信 2 回まで）",
     verdict := .counterexample, evidence := .violated (radio "code2" "onePerDay") },
   { about := [publishedShow, showScript, showAudio, redelivery, productionRun],
-    statement := "現行コードでは、公開済み番組の台本と音声は同じ制作実行が書いたもの（ack 期限を過ぎた後の再配信を別のインスタンスが並行に処理する場合を含む。番組 1 つ、実行枠 2 つ）",
+    statement := "方針を入れる前のコードでは、公開済み番組の台本と音声は同じ制作実行が書いたもの（ack 期限を過ぎた後の再配信を別のインスタンスが並行に処理する場合を含む。番組 1 つ、実行枠 2 つ）",
     verdict := .counterexample, evidence := .violated (radio "code1" "sameRun") },
   { about := [publishedShow, showScript, showAudio, redelivery],
-    statement := "現行コードでは、公開した後に、公開 URL の先の台本と音声は変わらない（番組 1 つ、実行枠 2 つ）",
+    statement := "方針を入れる前のコードでは、公開した後に、公開 URL の先の台本と音声は変わらない（番組 1 つ、実行枠 2 つ）",
     verdict := .counterexample, evidence := .violated (radio "code1" "unchangedAfterPublish") },
   { about := [productionRun, redelivery, docCreatedEvent],
-    statement := "現行コードでは、同じ番組を同時に制作する（LLM と TTS を呼びうる）実行は高々 1 つ（番組 1 つ、実行枠 2 つ）",
+    statement := "方針を入れる前のコードでは、同じ番組を同時に制作する（LLM と TTS を呼びうる）実行は高々 1 つ（番組 1 つ、実行枠 2 つ）",
     verdict := .counterexample, evidence := .violated (radio "code1" "oneProducerAtATime") },
   { about := [productionHalt, broadcastDay, redelivery, publishedShow],
-    statement := "現行コードでは、制作が中断して再配信が JST の 0 時をまたいでも、公開済み番組は本来の日（broadcasted_at、無ければ収集した日）の番組である",
+    statement := "方針を入れる前のコードでは、制作が中断して再配信が JST の 0 時をまたいでも、公開済み番組は本来の日（broadcasted_at、無ければ収集した日）の番組である",
     verdict := .counterexample, evidence := .violated (radio "code1" "dayAsIntended") },
   { about := [productionHalt, deadLetter, noItemsDay, showCreating],
-    statement := "現行コードでは、番組を進める操作が公平に実行されるなら、制作の中断が何度起きても、作成された番組はいずれ公開などの終わりの状態に至る",
+    statement := "方針を入れる前のコードでは、番組を進める操作が公平に実行されるなら、制作の中断が何度起きても、作成された番組はいずれ公開などの終わりの状態に至る",
     verdict := .counterexample, evidence := .violated (radioLiveness "code1") },
-  -- 提案（モデルの中だけ。コードは変えていない）
+  -- 現行コード（方針の 4 条項を入れたもの）
   { about := [broadcastSlot, broadcastDay, collectionRun, productionHalt],
-    statement := "提案（番組対象日を作成時に固定して保存し、その日から文書の ID を作る、ほか 3 点）では、中断や 0 時またぎがあっても、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ）",
+    statement := "現行コード（番組対象日を作成時に固定して保存し、その日から文書の ID を作る、ほか 3 条項）では、中断や 0 時またぎがあっても、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ）",
     verdict := .proved, evidence := .holds (radio "proposal2" "onePerDay") },
   { about := [publishedShow, showScript, showAudio, redelivery, productionHalt],
-    statement := "提案（status の確認をトランザクションにして制作権を世代つきで取り、台本と音声を世代ごとのパスに書き、世代が一致するときだけ公開する、ほか 3 点）では、公開済み番組の台本と音声は同じ制作実行が書いたもの（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コード（status の確認をトランザクションにして制作権を世代つきで取り、台本と音声を制作実行ごとのパスに書き、世代が一致するときだけ公開する、ほか 3 条項）では、公開済み番組の台本と音声は同じ制作実行が書いたもの（番組 1 つ、実行枠 2 つ）",
     verdict := .proved, evidence := .holds (radio "proposal1" "sameRun") },
   { about := [publishedShow, showScript, showAudio],
-    statement := "提案では、公開した後に、公開 URL の先の台本と音声は変わらない（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードでは、公開した後に、公開 URL の先の台本と音声は変わらない（番組 1 つ、実行枠 2 つ）",
     verdict := .proved, evidence := .holds (radio "proposal1" "unchangedAfterPublish") },
   { about := [productionHalt, broadcastDay, publishedShow],
-    statement := "提案では、制作が中断して再配信が JST の 0 時をまたいでも、公開済み番組は本来の日の番組である（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードでは、制作が中断して再配信が JST の 0 時をまたいでも、公開済み番組は本来の日の番組である（番組 1 つ、実行枠 2 つ）",
     verdict := .proved, evidence := .holds (radio "proposal1" "dayAsIntended") },
   { about := [productionHalt, deadLetter, noItemsDay, showCreating],
-    statement := "提案では、番組を進める操作（配信、制作の各段階、リースの期限切れ、回収処理）が公平に実行されるなら、制作の中断が何度起きても、作成された番組はいずれ公開・skipped・failed のどれかになる（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードでは、番組を進める操作（配信、制作の各段階、リースの期限切れ、回収処理）が公平に実行されるなら、制作の中断が何度起きても、作成された番組はいずれ公開・skipped・failed のどれかになる（番組 1 つ、実行枠 2 つ）",
     verdict := .proved, evidence := .holds (radioLiveness "proposal1") },
   { about := [productionHalt, deadLetter, showCreating],
-    statement := "提案から回収処理だけを除いても、作成された番組はいずれ終わりの状態に至る",
+    statement := "現行コードから回収処理だけを除いても、作成された番組はいずれ終わりの状態に至る",
     verdict := .counterexample, evidence := .violated (radioLiveness "noSweep1") },
   { about := [broadcastSlot, broadcastDay, collectionRun],
-    statement := "提案から「作成時に番組対象日を固定して保存し、その日から文書の ID を作る」だけを除いても、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ）",
+    statement := "現行コードから「作成時に番組対象日を固定して保存し、その日から文書の ID を作る」だけを除いても、1 つの番組対象日に公開済み番組は高々 1 本（番組 2 つ、実行枠 1 つ）",
     verdict := .counterexample, evidence := .violated (radio "noFixDay2" "onePerDay") },
   { about := [broadcastDay, productionHalt, publishedShow],
-    statement := "提案から日付の固定だけを除いても、0 時をまたいだ再配信の後の公開済み番組は本来の日の番組である（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードから日付の固定だけを除いても、0 時をまたいだ再配信の後の公開済み番組は本来の日の番組である（番組 1 つ、実行枠 2 つ）",
     verdict := .counterexample, evidence := .violated (radio "noFixDay1" "dayAsIntended") },
   { about := [publishedShow, showScript, showAudio, redelivery],
-    statement := "提案から世代つきの制作権だけを除いても、公開済み番組の台本と音声は同じ制作実行が書いたもの（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードから世代つきの制作権だけを除いても、公開済み番組の台本と音声は同じ制作実行が書いたもの（番組 1 つ、実行枠 2 つ）",
     verdict := .counterexample, evidence := .violated (radio "noFence1" "sameRun") },
   { about := [noItemsDay, showCreating],
-    statement := "提案から skipped だけを除いても、該当なしと確かめられた番組は failed にならない（回収処理が creating のままの番組を failed にする）",
+    statement := "現行コードから skipped だけを除いても、該当なしと確かめられた番組は failed にならない（回収処理が creating のままの番組を failed にする）",
     verdict := .counterexample, evidence := .violated (radio "noTerminal1" "noItemsNotFailed") },
   { about := [productionRun, redelivery],
-    statement := "提案では、同じ番組を同時に制作する実行は高々 1 つ（リースが切れた後も古い実行は動き続けうる）",
+    statement := "現行コードでは、同じ番組を同時に制作する実行は高々 1 つ（リースが切れた後も古い実行は動き続けうる）",
     verdict := .counterexample, evidence := .violated (radio "proposal1" "oneProducerAtATime") },
   { about := [noItemsDay, showCreating],
-    statement := "提案では、該当なしと確かめられた番組は failed にならない（skipped になる。failed は公開できなかった番組だけに使う）（番組 1 つ、実行枠 2 つ）",
+    statement := "現行コードでは、該当なしと確かめられた番組は failed にならない（skipped になる。failed は公開できなかった番組だけに使う）（番組 1 つ、実行枠 2 つ）",
     verdict := .proved, evidence := .holds (radio "proposal1" "noItemsNotFailed") },
   -- 利用者文書
   { about := [userDoc, listener],
@@ -372,25 +374,19 @@ def claims : List (Claim Term) := [
     verdict := .undecided,
     evidence := .questionOutsideModel "フィードのデータの意味の問題で、状態の遷移では示せない。根拠は NDL サーチの OpenSearch API の記録（pubDate と dcterms:issued が違う日）",
     industry := some (.answered "NDL のデータでは発売日は dcterms:issued にあり、pubDate は発売日より前の時刻つき日時だった（2 件を確認）。pubDate の定義を NDL は文書にしていない") },
-  { about := [broadcastSlot, staffRerun, collectionRun],
-    statement := "同じ番組対象日に番組が既にあるとき、運用者の再実行やスケジューラの再試行は、番組を差し替えるのか、2 本目として加えるのか、断るのか",
-    verdict := .undecided, evidence := .question [radio "code2" "onePerDay"],
-    industry := some (.answered "Podcast では差し替えが定まっている。エピソードの GUID は変えず、重複は処理されないか削除されうる（Apple）。Cloud Scheduler は同じ予定の重複実行がありうるとし、冪等な受け手を求める") },
-  { about := [productionHalt, deadLetter, broadcastSlot],
-    statement := "制作が失敗した日（配信打ち切り）の番組をどうするか。諦めるのか、遅れて作るのか、誰がいつ気づき、聴取者に何を見せるのか",
-    verdict := .undecided, evidence := .question [radioLiveness "code1", radioLiveness "noSweep1"],
+  { about := [productionHalt, deadLetter, showFailed, broadcastSlot],
+    statement := "制作できなかった日（failed）の番組をどうするか。諦めるのか、遅れて作り直すのか、誰がいつ気づき、聴取者に何を見せるのか",
+    verdict := .undecided,
+    evidence := .questionOutsideModel "回収処理が failed にして error のログに残すが、作り直しは運用者の手作業で、気づかせる仕組みはない。画面は status=created だけを読むので、聴取者には何も見えない。モデルに通知と画面は無い",
     industry := some (.gap "日次の自動生成音声で、生成に失敗した日の扱いを公表した例は見つからない。Spotify Daily Drive の更新漏れの苦情はある（コミュニティ投稿、二次情報）") },
-  { about := [broadcastDay, productionHalt, collectionRun],
-    statement := "broadcasted_at の無い番組の日付は、収集した日か、制作した日か。遅れて制作したとき、どちらの日の本を紹介するのか",
-    verdict := .undecided, evidence := .question [radio "code1" "dayAsIntended"],
-    industry := some (.answered "日次番組の題名の日付は放送枠の日付で、pubDate は公開時刻（NHK ラジオニュースの RSS で確認）。制作が遅れても枠の日付が番組の日付になる") },
-  { about := [noItemsDay, showCreating, publishedShow],
+  { about := [noItemsDay, showSkipped, publishedShow],
     statement := "該当なしの日に、聴取者に何を見せるか。何も出さないのか、新刊がなかったと知らせるのか",
-    verdict := .undecided, evidence := .question [radioLiveness "code1"],
+    verdict := .undecided,
+    evidence := .questionOutsideModel "skipped として記録するが、画面は status=created だけを読むので、聴取者には何も見えない。モデルに画面は無い",
     industry := some (.gap "空の日の指針は見つからない。日次ニュース番組は別の回で枠を埋め、Alexa は 7 日より古い項目を無視して「新しい内容がない」と告げる。聴取者への影響の証拠は弱い") },
   { about := [productionRun, redelivery, docCreatedEvent],
     statement := "1 本の番組のために LLM と TTS を何回まで呼んでよいか（費用）。重複を減らそうとリースを長くすると、止まった実行の後の再開が遅れる",
-    verdict := .undecided, evidence := .question [radio "code1" "oneProducerAtATime", radio "proposal1" "oneProducerAtATime"],
+    verdict := .undecided, evidence := .question [radio "proposal1" "oneProducerAtATime"],
     industry := some (.answered "Eventarc は少なくとも 1 回の配信で重複がありうるとし、event ID を鍵にした冪等なハンドラを勧める。Cloud Run もタイムアウト後に処理が続きうるとして冪等なリクエストを勧める") },
   { about := [userDoc, listener],
     statement := "同じ人が 2 つの端末からほぼ同時に初めてサインインしたとき、利用者文書が 2 つできることはあるか（Firestore のトランザクションが「該当なし」という検索結果を守るか）",
@@ -399,7 +395,7 @@ def claims : List (Claim Term) := [
   { about := [publishedShow, statusConvention],
     statement := "公開済み番組を訂正または取り下げる手段を持つべきか。持つなら、誰が決め、聴取者に何を見せるか",
     verdict := .undecided,
-    evidence := .questionOutsideModel "コードに取り下げの経路がない。status は creating と created だけで、コメントにある deleting と error は型にも代入にも無い。音声と台本は public/ の固定パスにあり、Firestore rules は書き込みを全て拒む。モデルには取り下げの操作が存在しない",
+    evidence := .questionOutsideModel "コードに取り下げの経路がない。コメントにある deleting と error は、型にも代入にも無い。音声と台本は public/ にあり、Firestore rules は書き込みを全て拒む。モデルには取り下げの操作が存在しない",
     industry := some (.gap "AI 音声の訂正告知の慣行は見つからない。Washington Post の AI 個人向け podcast は誤った引用を出し、訂正を出さなかった（報道、二次情報）。放送法 9 条の訂正放送は放送事業者の義務で、求めに応じて送る配信には及ばない") },
   { about := [keywordShow, userKeyword, broadcastSlot],
     statement := "キーワード番組は提供するのか。提供するなら、1 日 1 本の放送枠はキーワードごとか、全体で 1 本か",
