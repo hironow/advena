@@ -180,3 +180,9 @@ def test_split_books_target_timezone_error():
     books = {}
     with pytest.raises(ValueError, match="target_datetime must be in JST timezone"):
         split_books(books, target_datetime)
+
+
+def test_split_books_rejects_a_target_without_a_timezone():
+    target_datetime = datetime(2025, 2, 11, 12, 0, 0)
+    with pytest.raises(ValueError, match="must be timezone-aware and in JST timezone"):
+        split_books({}, target_datetime)
