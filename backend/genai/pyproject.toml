@@ -7,7 +7,6 @@ requires-python = ">=3.13"
 dependencies = [
     "cloudevents>=2.2.0,<3",
     "fastapi>=0.162.0",
-    "feedparser>=6.0.14",
     "firebase-admin>=7.7.0",
     "google-auth>=2.62.0",
     "google-cloud-aiplatform>=2.7.0",

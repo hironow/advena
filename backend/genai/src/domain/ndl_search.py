@@ -20,8 +20,6 @@ OAI_PMH_URL_BASE = "https://ndlsearch.ndl.go.jp/api/oaipmh"
 # see: https://ndlsearch.ndl.go.jp/help/api/provider
 JPRO_REPOSITORY = "R100000137"
 
-# NOTE: I9784621310328 の I のあとが 13桁 であれば ISBN 、20桁であれば JP-eコード とみなす
-
 
 def released_on(day: date) -> str:
     """その日に発売される紙の本を探す URL。月だけの記録も当たる。"""
@@ -33,40 +31,6 @@ def released_on(day: date) -> str:
         "cnt": str(OPENSEARCH_MAX_COUNT),
     }
     return f"{OPENSEARCH_URL_BASE}?{urlencode(params)}"
-
-
-def latest_all(size: int = 100) -> str:
-    """最新の全ての資料を取得するための URL を生成する
-    期待する URL query string は:
-    ?cs=bib&display=panel&from=0&size=1000&sort=published%3Adesc&f-ht=ndl&f-ht=library&f-repository=R100000137&f-doc_style=digital&f-doc_style=paper&f-mt=dtbook&f-mt=dbook
-
-    item の例:
-    <title>はじめての　シールえほん　ぺたぺた　ミッフィー / ディック・ブルーナ イラストほか</title>
-    <link>https://ndlsearch.ndl.go.jp/books/R100000137-I9784065386859</link>
-    <description>ディック・ブルーナ イラスト; 講談社 編集. はじめての　シールえほん　ぺたぺた　ミッフィー. 講談社. ISBN:9784065386859</description>
-    <guid isPermaLink="true">https://ndlsearch.ndl.go.jp/books/R100000137-I9784065386859</guid>
-    <category>図書</category>
-    <pubDate>Sat, 21 Dec 2024 18:46:00 +0900</pubDate>
-    """
-    if size > 1000:
-        size = 1000
-    if size < 1:
-        size = 1
-
-    params: dict[str, str | list[str]] = {
-        "cs": "bib",
-        "display": "panel",
-        "from": "0",
-        "size": str(size),
-        "sort": "published:desc",  # ':' は自動的にエスケープされるので、'%3A' と明示する必要はない
-        "f-ht": ["ndl", "library"],  # 複数の f-ht パラメータをリストで指定
-        "f-repository": JPRO_REPOSITORY,
-        "f-doc_style": ["digital", "paper"],  # 複数指定の場合
-        "f-mt": ["dtbook", "dbook"],
-    }
-    # doseq=True を指定することで、リストの各要素が個別のパラメータとしてエンコードされる
-    query_string = urlencode(params, doseq=True)
-    return f"{RSS_URL_BASE}?{query_string}"
 
 
 def latest_with_keywords(keywords: list[str], size: int = 100) -> str:

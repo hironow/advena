@@ -39,7 +39,6 @@ src/blob/storage.py	get_closest_cached_oai_pmh_file	get_diff_days(utcnow, newest
 src/blob/storage.py	get_json_file	blob_path == ""	branch	空のパスで GCS を呼ばないための入力検査
 src/book/feed.py	releaseDate	ISSUED = "{http://purl.org/dc/terms/}issued"	anchor	NDL の応答の XML の要素名。外部の形式なので adapter に置く。発売日とみなすかは domain/feed_item.py が決める
 src/book/feed.py	ndlFeed	httpx.get(url, timeout=300)	anchor	NDL の RSS を HTTP で取る I/O そのもの
-src/book/feed.py	parse_rss	last_build_date_struct	branch	RSS に更新日時も公開日時も無ければ、feedparser は None を返す。外部の形式の読み取り
 src/book/oai_pmh.py	_get_metadata_by_identifier	identifier == ""	branch	空の identifier では、NDL に存在しない識別子を問い合わせてしまう
 src/book/oai_pmh.py	_get_metadata_by_identifier	repository == ""	branch	空の repository では、NDL に存在しない識別子を問い合わせてしまう
 src/book/oai_pmh.py	_get_metadata_by_identifier	repository == "" or identifier == ""	branch	どちらかが空なら、NDL に問い合わせる前に止める

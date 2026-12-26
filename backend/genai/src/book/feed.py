@@ -1,7 +1,5 @@
-from datetime import UTC, datetime
 from xml.etree import ElementTree
 
-import feedparser  # type: ignore
 import httpx
 
 from src.domain.feed_item import FeedItem, read_feed_item
@@ -22,7 +20,6 @@ def fetch_rss(url: str) -> str:
         logger.error(f"RSS フィードの取得に失敗しました: {url}")
         logger.error(e)
         raise e
-        l
 
 
 def read_feed(raw_xml: str) -> tuple[list[FeedItem], int]:
@@ -37,26 +34,3 @@ def read_feed(raw_xml: str) -> tuple[list[FeedItem], int]:
         for item in root.iterfind("channel/item")
     ]
     return items, int(root.findtext(f"channel/{TOTAL_RESULTS}", ""))
-
-
-def parse_rss(raw_xml: str) -> tuple[feedparser.FeedParserDict, datetime | None]:
-    """
-    生の XML 文字列から feedparser を使って RSS フィードをパースし、
-    更新日時（updated_parsed または published_parsed）を取得する関数。
-    返り値の時刻は必ずUTCとして扱う。
-
-    戻り値は、パース結果の feedparser オブジェクトと、更新日時を表す datetime オブジェクト（存在する場合）。
-    """
-    feed = feedparser.parse(raw_xml)  # type: ignore
-    # updated_parsed がなければ published_parsed を使用
-    last_build_date_struct = feed.feed.get(  # type: ignore
-        "updated_parsed",
-        feed.feed.get("published_parsed"),  # type: ignore
-    )
-    if last_build_date_struct:
-        # time.struct_time（9要素）の先頭6要素 (year, month, day, hour, minute, second) から datetime を生成
-        last_build_date = datetime(*last_build_date_struct[:6], tzinfo=UTC)  # type: ignore
-    else:
-        logger.warning("RSS フィードの更新日時が取得できませんでした。")
-        last_build_date = None
-    return feed, last_build_date
