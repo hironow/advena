@@ -18,7 +18,6 @@ def test_split_books_classification():
     books = {
         "book_past": MstBook(
             title="Past Book",
-            summary="summary1",
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link1",
@@ -28,7 +27,6 @@ def test_split_books_classification():
         ),
         "book_current": MstBook(
             title="Current Book",
-            summary="summary1",
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link2",
@@ -37,7 +35,6 @@ def test_split_books_classification():
         ),
         "book_future": MstBook(
             title="Future Book",
-            summary="summary1",
             isbn="isbn1",
             jp_e_code="jp_e_code1",
             link="link3",
@@ -72,7 +69,6 @@ def test_split_books_skip_none():
     )
     book_valid = MstBook(
         title="Valid Book",
-        summary="summary1",
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="link_valid",
@@ -110,7 +106,6 @@ def test_split_books_timezone_consistency():
     # 例: 2025-02-10 14:00:00 UTC → JST: 2025-02-10 23:00:00
     book_utc_past = MstBook(
         title="UTC Past Book",
-        summary="summary1",
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_past",
@@ -120,7 +115,6 @@ def test_split_books_timezone_consistency():
     # 2025-02-11 00:00:00 UTC → JST: 2025-02-11 09:00:00
     book_utc_current = MstBook(
         title="UTC Current Book",
-        summary="summary1",
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_current",
@@ -129,7 +123,6 @@ def test_split_books_timezone_consistency():
     # 2025-02-11 14:30:00 UTC → JST: 2025-02-11 23:30:00
     book_utc_current2 = MstBook(
         title="UTC Current Book 2",
-        summary="summary1",
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_current2",
@@ -138,7 +131,6 @@ def test_split_books_timezone_consistency():
     # 2025-02-12 00:30:00 UTC → JST: 2025-02-12 09:30:00
     book_utc_future = MstBook(
         title="UTC Future Book",
-        summary="summary1",
         isbn="isbn1",
         jp_e_code="jp_e_code1",
         link="utc_future",

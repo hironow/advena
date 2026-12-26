@@ -159,7 +159,7 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_co
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.jp_e_code != ""	nesting	項目ごとの繰り返しの中で書誌の読み先を選ぶ位置。#227 で判断ごと移す
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	branch	書誌のキャッシュがあれば読み、無ければ NDL に問い合わせる。どちらを読むかの順番
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	JP-eコードで書誌を読むと決めた後の位置
-src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            summary=item.summary,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            published=item.published or utcnow,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            published=item.published or utcnow,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.published or utcnow	branch	日時の無い項目を今日とみなす業務の判断。#227 で移す。今は convert_to_entry_item が先に失敗するので通らない
 src/event_sourcing/workflows.py	masterdata	masterdata_name = f"{day}_{new_id()}"	anchor	結合マスタデータのファイル名。乱数を使うので shell に置く
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob is None	branch	直前の行で name を読んでいて、put_combined_json_file は None を返さないので、真にならない。#227 で消す

@@ -17,7 +17,6 @@ SHOW = db.collection("radio_shows").document("2025-02-11")
 def _masterdata(metadata: dict[str, object]) -> str:
     book = {
         "title": "Title",
-        "summary": "Summary",
         "isbn": "1111",
         "jp_e_code": "",
         "link": "http://example.com/1",
@@ -72,7 +71,7 @@ def test_unsupported_metadata_is_logged_and_left_out(
     _produce()
 
     assert "metadata に未対応の型が含まれています: 300" in caplog.messages
-    assert datasets == ["1冊目 title:Title\nsummary:Summary\nmetadata:\n\n"]
+    assert datasets == ["1冊目 title:Title\nmetadata:\n\n"]
 
 
 def test_ng_words_do_not_reach_the_llm(
@@ -83,7 +82,7 @@ def test_ng_words_do_not_reach_the_llm(
 
     _produce()
 
-    assert datasets == ["1冊目 title:Title\nsummary:Summary\nmetadata:\n\n"]
+    assert datasets == ["1冊目 title:Title\nmetadata:\n\n"]
 
 
 def test_published_books_carry_no_cover_image(

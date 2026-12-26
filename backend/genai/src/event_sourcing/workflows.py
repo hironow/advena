@@ -190,7 +190,6 @@ def exec_fetch_rss_and_oai_pmh_workflow(
         # mapに格納
         mst_map[item.link] = MstBook(
             title=item.title,
-            summary=item.summary,
             isbn=item.isbn,
             jp_e_code=item.jp_e_code,
             link=item.link,

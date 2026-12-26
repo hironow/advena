@@ -9,7 +9,6 @@ JST = ZoneInfo("Asia/Tokyo")
 
 class MstBook(BaseModel):
     title: str
-    summary: str
     isbn: str
     jp_e_code: str
     link: str

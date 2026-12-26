@@ -22,7 +22,6 @@ def convert_to_book_prompt(
     # NDL の書誌は、入れ子の要素を改行と空白だけの値で返す
 
     title = mst_book.title
-    summary = mst_book.summary
 
     metadata_str = ""
     unsupported_values: list[Any] = []
@@ -65,6 +64,6 @@ def convert_to_book_prompt(
             metadata_str += f"* {key}: {shown}\n"
 
     return BookPrompt(
-        text=f"{number}冊目 title:{title}\nsummary:{summary}\nmetadata:\n{metadata_str}",
+        text=f"{number}冊目 title:{title}\nmetadata:\n{metadata_str}",
         unsupported_values=tuple(unsupported_values),
     )
