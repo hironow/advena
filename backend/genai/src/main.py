@@ -10,6 +10,7 @@ from src import utils
 from src.database.firestore import db
 from src.domain.collection_request import read_collection_request
 from src.domain.show_production import ProductionRefusal, broadcast_time
+from src.domain.user_document import is_added
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.logger import logger
@@ -69,7 +70,7 @@ async def add_user(request: Request):
             logger.error(f"{event_id}: user {user_id} is not found")
             return Response(content="user not found", status_code=404)
 
-        if user.get("status") == "created":
+        if is_added(user.get("status")):
             logger.error(f"{event_id}: user {user_id} is already created")
             return Response(content="user already created", status_code=204)
 

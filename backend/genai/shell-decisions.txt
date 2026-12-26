@@ -69,18 +69,10 @@ src/event_sourcing/entity/radio_show.py	showSkipped	{"status": "skipped"}	anchor
 src/event_sourcing/entity/radio_show.py	_fail_in_transaction	not show_production.is_abandoned(\n        show.status, show.created_at, show.lease_expires_at, now\n    )	branch	見捨てられた番組かどうかは domain/show_production.py が決め、ここは同じトランザクションの中でその答えに従う
 src/event_sourcing/entity/radio_show.py	showFailed	"status": "failed"	anchor	回収処理が番組を終えるときに保存する状態。値は固定で、判断は無い
 src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開してよいかの判断は domain/show_production.py にある
-src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
-src/event_sourcing/entity/user.py	migrate_from_0_to_1	doc.get("status") == "creating"	branch	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
+src/event_sourcing/entity/user.py	migrate	upgraded == saved	branch	移行で変わった文書だけを Firestore に書き戻す。直し方は domain/user_document.py が決める
 src/event_sourcing/entity/user.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
 src/event_sourcing/entity/user.py	update_in_transaction	current_data != new_data	branch	トランザクションの中で読んだ今の値と同じなら、書き込みを省く
 src/event_sourcing/entity/user.py	migrate	doc.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
-src/event_sourcing/entity/user.py	migrate	"version" not in doc_dict	branch	version の無い文書を版 0 とみなす、版の移行の規則。#227 で移す
-src/event_sourcing/entity/user.py	migrate	current_version < User.__current_version__	branch	最新の版まで移行を繰り返す規則。#227 で移す
-src/event_sourcing/entity/user.py	migrate	migration_func is None	branch	移行の関数が無い版では繰り返しをやめる規則。#227 で移す
-src/event_sourcing/entity/user.py	migrate	migration_func is None	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
-src/event_sourcing/entity/user.py	migrate	new_doc.get("version") == current_version	branch	版が進まない移行で無限に繰り返さないための規則。#227 で移す
-src/event_sourcing/entity/user.py	migrate	new_doc.get("version") == current_version	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
-src/event_sourcing/entity/user.py	migrate	auto_migrate and migration_applied	branch	移行したときだけ Firestore に書き戻す。移行したかどうかの判定は #227 で移す
 src/event_sourcing/entity/user.py	get	not doc.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる
 src/event_sourcing/entity/user.py	get_by_firebase_uid	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ firebase_uid の文書が複数ありうる。1 件に決まるときだけ返す
 src/event_sourcing/entity/user.py	get_by_firebase_uid	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
@@ -174,13 +166,13 @@ src/llm/gemini_model.py	generate	usage.prompt_token_count or 0	branch	Gemini の
 src/llm/gemini_model.py	generate	usage.candidates_token_count or 0	branch	Gemini の SDK のトークン数は None もありうる型
 src/llm/gemini_model.py	generate	usage.thoughts_token_count or 0	branch	Gemini の SDK のトークン数は None もありうる型
 src/llm/gemini_model.py	generate	usage	branch	Gemini の SDK の usage_metadata は None もありうる型
-src/main.py	userDoc	async def add_user(request: Request):	anchor	Eventarc が送る利用者文書の作成イベントを受ける入口。作成済みの扱いは #227 で移す
+src/main.py	userDoc	async def add_user(request: Request):	anchor	Eventarc が送る利用者文書の作成イベントを受ける入口。作成済みかどうかは domain/user_document.py が決める
 src/main.py	add_user	"/" not in document	branch	Eventarc の document は collection/id の形。区切りが無いものは読めない
 src/main.py	add_user	document.count("/") != 1	branch	Eventarc の document は collection/id の形。子コレクションの文書は対象外
 src/main.py	add_user	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
 src/main.py	add_user	not utils.is_valid_uuid(user_id)	branch	id は UUID で作る決まり。違うものは Firestore を読まずに 400 を返す
 src/main.py	add_user	not user.exists	branch	文書が無いことを、HTTP の 404 で返す
-src/main.py	add_user	user.get("status") == "created"	branch	作成済みの利用者を作り直さない業務の判断。#227 で移す
+src/main.py	async_task	body.data or {}	branch	本文の data は省略できる
 src/main.py	add_radio_show	"/" not in document	branch	Eventarc の document は collection/id の形。区切りが無いものは読めない
 src/main.py	add_radio_show	document.count("/") != 1	branch	Eventarc の document は collection/id の形。子コレクションの文書は対象外
 src/main.py	add_radio_show	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
@@ -197,11 +189,10 @@ src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}", 
 src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の要求の種類。Cloud Scheduler との約束の値なので入口に置く
 src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い
 src/main.py	staffRerun	class DataForLatestAll(BaseModel)	anchor	/async_task の本文の形。過去日の指定を受け取る入口
-src/main.py	async_task	body.data or {}	branch	本文の data は省略できる
 src/main.py	async_task	body.kind == KIND_LATEST_ALL	branch	要求の種類ごとに、起動する処理を選ぶ
+src/main.py	recoveryRun	workflows.exec_recovery_workflow()	anchor	毎日の収集の始めに回収処理を動かす呼び出し。起動の順番だけを決める
 src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	branch	要求の種類ごとに、起動する処理を選ぶ。この種類の処理はまだ無い
 src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	nesting	latest_all でない要求の種類を分ける位置
-src/main.py	recoveryRun	workflows.exec_recovery_workflow()	anchor	毎日の収集の始めに回収処理を動かす呼び出し。起動の順番だけを決める
 src/main.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番の uvicorn は import するだけで通らない
 src/tts/google.py	showAudio	VOICE_NAME = "ja-JP-Neural2-B"	anchor	音声の合成に渡す声の名前。Cloud Text-to-Speech の設定なので adapter に置く
 src/tts/google.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない

@@ -9,11 +9,9 @@ from src.database.firestore import (
     db,  # テスト時は Firestore エミュレータなどのテスト環境が利用される前提
 )
 from src.event_sourcing.entity.user import (
-    MIGRATIONS,
     User,
     get,
     get_by_firebase_uid,
-    migrate,
     update,
 )
 
@@ -171,45 +169,6 @@ def test_get_by_firebase_uid_multiple(caplog):
     assert "Multiple documents found" in caplog.text
 
 
-# --- テストケース 1: マイグレーション処理がバージョンを更新しないケース ---
-def test_migrate_failure_no_version_change(monkeypatch, caplog):
-    """
-    MIGRATION 関数が正しくバージョンを更新しなかった場合、migrate() がエラーログを出力し、
-    ドキュメントの version が更新されないことを確認する。
-    """
-    user_id = "test_migrate_failure"
-    # 必須フィールドのみを持ち、version 0 で作成
-    user_data = {
-        "id": user_id,
-        "firebase_uid": "firebase_failure",
-        "status": "created",
-        "created_at": datetime(2020, 1, 1),
-        "updated_at": None,
-        "last_signed_in": None,
-        "continuous_login_count": 0,
-        "login_count": 0,
-        "version": 0,
-    }
-    # ドキュメント作成
-    db.collection(User.__collection__).document(user_id).set(user_data)
-
-    # version 0 のマイグレーション関数を、何も変更しない不正な関数に置き換える
-    import src.event_sourcing.entity.user as user_entity  # モジュール内のグローバル変数 MIGRATIONS を参照するため
-
-    def faulty_migration(doc: dict) -> dict:
-        # version の更新を行わず、元の doc をそのまま返す
-        return doc
-
-    monkeypatch.setitem(user_entity.MIGRATIONS, 0, faulty_migration)
-
-    doc_snapshot = db.collection(User.__collection__).document(user_id).get()
-    migrated = user_entity.migrate(doc_snapshot, auto_migrate=False)
-    # version は更新されず 0 のままであることを確認
-    assert migrated["version"] == 0
-    # エラーログに「did not update the version number」が出力されていることを確認
-    assert "did not update the version number" in caplog.text
-
-
 # --- テストケース 2: update() の更新中に例外が発生するケース ---
 def test_update_failure(monkeypatch):
     """
@@ -332,41 +291,6 @@ def test_get_migrate_minimal_document():
     assert migrated_doc.get("version") == User.__current_version__
     assert migrated_doc.get("status") == "created"
     assert migrated_doc.get("name") == "Default Name"
-
-
-# --- 提案1: 誤ったバージョンキーでの登録テスト ---
-def test_incorrect_migration_key_with_version_3(monkeypatch, caplog):
-    # 元の __current_version__ を保存しておく
-    original_version = User.__current_version__
-    # テスト用に一時的に最新バージョンを 3 に変更する
-    User.__current_version__ = 3
-
-    user_id = "test_incorrect_key"
-    minimal_doc = {
-        "id": user_id,
-        "firebase_uid": "uid_incorrect",
-        "created_at": datetime(2020, 1, 1),
-        "status": "creating",
-    }
-    # ドキュメントを登録
-    db.collection(User.__collection__).document(user_id).set(minimal_doc)
-
-    # 誤ったマイグレーションキーをシミュレーション:
-    # 本来、バージョン 2 のマイグレーション関数を MIGRATIONS[2] に登録すべきところを、
-    # 意図的に MIGRATIONS[2] を削除し、誤って MIGRATIONS[3] に登録する
-    if 2 in MIGRATIONS:
-        del MIGRATIONS[2]
-    # ここでは、例として簡単なlambdaを誤ったキーで登録
-    MIGRATIONS[3] = lambda doc: {**doc, "version": 3, "name": "Faulty"}
-
-    user = get(user_id)
-    # 期待: マイグレーションが途中で止まるので、最終バージョンは 3 にならず、たとえば 2 のままとなる
-    assert user.version != User.__current_version__, (
-        "誤ったマイグレーションキーのため、最終バージョンが更新されるべきではない"
-    )
-
-    # クリーンアップ: 元の __current_version__ を復元する
-    User.__current_version__ = original_version
 
 
 # --- 提案3: マイグレーションチェーンの順次実行テスト ---

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 from google.api_core.exceptions import GoogleAPICallError, NotFound
 from google.cloud.firestore import (
@@ -11,6 +11,7 @@ from google.cloud.firestore import (
 from pydantic import BaseModel
 
 from src.database.firestore import db
+from src.domain.user_document import upgrade_user
 from src.logger import logger
 
 
@@ -43,47 +44,6 @@ class User(UserId):
 
     # 例: マイグレーションで追加されたフィールド（version 2 で追加した場合）
     name: str | None = None
-
-
-# ---------------------------------------------------------------------------
-# 各バージョン間のマイグレーション処理
-# ---------------------------------------------------------------------------
-def migrate_from_0_to_1(doc: dict[str, Any]) -> dict[str, Any]:
-    """
-    バージョン 0 → 1 のマイグレーション:
-      - 必要なオプショナルフィールドに対して、デフォルト値を補完する。
-      - status が "creating" なら "created" に変更する。
-      - version を 1 にセットする。
-    """
-    # もし status が "creating" なら "created" に変換
-    if doc.get("status") == "creating":
-        doc["status"] = "created"
-    # 必要なフィールドの補完
-    doc.setdefault("updated_at", None)
-    doc.setdefault("last_signed_in", None)
-    doc.setdefault("continuous_login_count", 0)
-    doc.setdefault("login_count", 0)
-    # version をアップデート
-    doc["version"] = 1
-    return doc
-
-
-def migrate_from_1_to_2(doc: dict[str, Any]) -> dict[str, Any]:
-    """
-    バージョン 1 → 2 のマイグレーション:
-      - name フィールドを補完（なければデフォルト値 "Default Name" を設定）
-      - version を 2 にセットする。
-    """
-    doc.setdefault("name", "Default Name")
-    doc["version"] = 2
-    return doc
-
-
-# バージョンごとのマイグレーション関数の登録
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
-    0: migrate_from_0_to_1,
-    1: migrate_from_1_to_2,
-}
 
 
 # ---------------------------------------------------------------------------
@@ -124,52 +84,24 @@ def update(user_id: str, user: User) -> None:
 # ---------------------------------------------------------------------------
 # マイグレーション処理
 # ---------------------------------------------------------------------------
-def migrate(doc: DocumentSnapshot, auto_migrate: bool = True) -> dict[str, Any]:
-    # Firestore のドキュメントをミューテーブルな辞書に変換
-    doc_dict: dict[str, Any] = dict(doc.to_dict() or {})
-    # version フィールドがなければ 0 とする
-    if "version" not in doc_dict:
-        doc_dict["version"] = 0
-    current_version = doc_dict["version"]
+def migrate(doc: DocumentSnapshot) -> dict[str, Any]:
+    """最新の版に直す。直したときは、Firestore にも書き戻す。"""
+    saved = doc.to_dict() or {}
+    upgraded = upgrade_user(saved)
+    if upgraded == saved:
+        return upgraded
 
-    # マイグレーション関数のチェーン
-    migration_applied = False
-    while current_version < User.__current_version__:
-        migration_func = MIGRATIONS.get(current_version)
-        if migration_func is None:
-            logger.error(
-                f"No migration function defined for version {current_version}."
-            )
-            break
-        try:
-            new_doc = migration_func(doc_dict)
-            if new_doc.get("version") == current_version:
-                logger.error(
-                    f"Migration function for version {current_version} did not update the version number."
-                )
-                break
-            migration_applied = True
-            current_version = new_doc["version"]
-            doc_dict = new_doc
-        except Exception as e:
-            logger.error(f"Error during migration from version {current_version}: {e}")
-            break
+    try:
+        doc_ref: DocumentReference = db.collection(User.__collection__).document(doc.id)
+        transaction: Transaction = db.transaction()
+        update_in_transaction(transaction, doc_ref, upgraded)
+        logger.info(
+            f"Auto-migrated document {doc.id} to version {upgraded.get('version')}."
+        )
+    except GoogleAPICallError as e:
+        logger.error(f"Failed to auto-migrate document {doc.id}: {e}")
 
-    # 自動マイグレーションが必要なら Firestore 側も更新
-    if auto_migrate and migration_applied:
-        try:
-            doc_ref: DocumentReference = db.collection(User.__collection__).document(
-                doc.id
-            )
-            transaction: Transaction = db.transaction()
-            update_in_transaction(transaction, doc_ref, doc_dict)
-            logger.info(
-                f"Auto-migrated document {doc.id} to version {doc_dict.get('version')}."
-            )
-        except GoogleAPICallError as e:
-            logger.error(f"Failed to auto-migrate document {doc.id}: {e}")
-
-    return doc_dict
+    return upgraded
 
 
 # ---------------------------------------------------------------------------

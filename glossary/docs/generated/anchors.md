@@ -86,7 +86,8 @@
 | 聴取者 | `listener` | `frontend/web/firestore.rules` | `function isSignedIn()` |
 | 利用者文書 | `userDoc` | `frontend/web/lib/firestore/admin-db.ts` | `export const addUserAdmin` |
 | 利用者文書 | `userDoc` | `backend/genai/src/main.py` | `async def add_user(request: Request):` |
-| 利用者文書 | `userDoc` | `backend/genai/src/event_sourcing/entity/user.py` | `if doc.get("status") == "creating":` |
+| 利用者文書 | `userDoc` | `backend/genai/src/domain/user_document.py` | `def is_added(` |
+| 利用者文書 | `userDoc` | `backend/genai/src/domain/user_document.py` | `if user.get("status") == "creating":` |
 | 登録キーワード | `userKeyword` | `backend/genai/src/event_sourcing/entity/user_keyword.py` | `class Keyword(KeywordId)` |
 | 登録キーワード | `userKeyword` | `frontend/web/firestore.rules` | `match /keywords/{keywordId}` |
 | キーワード番組 | `keywordShow` | `backend/genai/src/main.py` | `KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"` |
