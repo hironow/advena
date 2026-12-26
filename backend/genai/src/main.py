@@ -10,8 +10,8 @@ from pydantic import BaseModel
 
 from src import utils
 from src.blob import storage
-from src.book import book
 from src.database.firestore import db
+from src.domain import ndl_search
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.logger import logger
@@ -192,7 +192,7 @@ async def async_task(body: AsyncTaskBody):
                     size = d.size
 
             # start latest_all workflow
-            url = book.latest_all(size=size)
+            url = ndl_search.latest_all(size=size)
             workflows.exec_fetch_rss_and_oai_pmh_workflow(
                 url, storage.XML_LATEST_ALL_DIR_BASE, str(size), broadcasted_at
             )

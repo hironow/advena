@@ -2,7 +2,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from src.book.book import latest_all, latest_with_keywords, thumbnail
+from src.domain.ndl_search import latest_all, latest_with_keywords, thumbnail
 
 
 def _size_in(url: str) -> str:

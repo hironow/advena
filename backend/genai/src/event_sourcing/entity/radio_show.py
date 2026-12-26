@@ -13,8 +13,6 @@ from google.cloud.firestore import (
 from pydantic import BaseModel
 
 from src import utils
-from src.book import book
-from src.book.book import thumbnail
 from src.database import cloudevents
 from src.database.firestore import db, use_emulator
 from src.logger import logger

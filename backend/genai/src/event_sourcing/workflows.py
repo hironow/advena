@@ -43,9 +43,9 @@ from src.blob.storage import (
     put_tts_audio_file,
     put_tts_script_file,
 )
-from src.book.book import latest_all, thumbnail
 from src.book.feed import convert_to_entry_item, fetch_rss, parse_rss
 from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
+from src.domain.ndl_search import latest_all, thumbnail
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.llm import agent, ng_word
 from src.logger import logger

@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import src.main as main_module
-from src.book import book
 from src.database.firestore import db
+from src.domain import ndl_search
 from src.event_sourcing import workflows
 from src.main import KIND_LATEST_ALL, KIND_LATEST_WITH_KEYWORDS_BY_USER
 
@@ -195,7 +195,7 @@ def test_async_task_broadcasted_at_timezones(
         dummy_exec_fetch_rss_and_oai_pmh_workflow,
     )
     # 内部のdataが変わるとこのmockも変える必要がある
-    monkeypatch.setattr(book, "latest_all", lambda size: "http://dummy.url")
+    monkeypatch.setattr(ndl_search, "latest_all", lambda size: "http://dummy.url")
 
     request_body = {
         "kind": "latest_all",  # 実装側の定数と合わせる必要があります

@@ -93,11 +93,3 @@ def latest_with_keywords(keywords: list[str], size: int = 100) -> str:
     }
     query_string = urlencode(params, doseq=True)
     return f"{RSS_URL_BASE}?{query_string}"
-
-
-if __name__ == "__main__":
-    url = latest_all()
-    print(url)
-
-    url = latest_with_keywords(["AI", "LLM", "エンジニア"])
-    print(url)

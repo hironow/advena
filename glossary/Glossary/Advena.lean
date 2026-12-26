@@ -30,7 +30,7 @@ open Term
 def terms : List (Entry Term Ctx) := [
   { id := ndlFeed, label := "新着書誌フィード", context := .collection,
     gloss := "国立国会図書館サーチが提供する新着書誌の RSS。latest_all(size) が URL を組み立て、fetch_rss が 300 秒のタイムアウトで取得する。取得した XML は GCS の private/rss/ にキャッシュする",
-    anchors := ["backend/genai/src/book/book.py#def latest_all",
+    anchors := ["backend/genai/src/domain/ndl_search.py#def latest_all",
                 "backend/genai/src/book/feed.py#httpx.get(url, timeout=300)"] },
   { id := feedItem, label := "フィード項目", context := .collection,
     gloss := "新着書誌フィードの 1 項目。タイトル、要約、リンク、ISBN または JP-e コード、項目日時を持つ",
@@ -50,7 +50,7 @@ def terms : List (Entry Term Ctx) := [
   { id := coverImage, label := "書影", context := .collection,
     gloss := "本の表紙の画像。収集実行が ISBN または JP-e コードから NDL サーチの書影 API の URL を組み立て、番組の本の thumbnail_url として保存し、本棚に表示する。NDL はこの書影 API を 2026-03-31 に終了した（NDL サーチのお知らせ）ので、今は表示されない見込み（画面では確かめていない）",
     defDeps := [feedItem],
-    anchors := ["backend/genai/src/book/book.py#THUMBNAIL_URL_BASE = \"https://ndlsearch.ndl.go.jp/thumbnail/\"",
+    anchors := ["backend/genai/src/domain/ndl_search.py#THUMBNAIL_URL_BASE = \"https://ndlsearch.ndl.go.jp/thumbnail/\"",
                 "frontend/web/components/shelf/Bookshelf.tsx#src={book.thumbnail_url}"] },
   { id := masterdata, label := "結合マスタデータ", context := .collection,
     gloss := "1 回の収集で得たフィード項目と書誌メタデータを結合した JSON。ファイル名は RSS の lastBuildDate から作り、private/masterdata/ に置く。番組文書はこのパスを持ち、制作実行はここから項目を選ぶ",
