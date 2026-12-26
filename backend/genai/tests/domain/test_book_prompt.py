@@ -1,8 +1,8 @@
 from datetime import datetime
 from typing import Any
 
+from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import MstBook
-from src.event_sourcing.workflows import convert_to_book_prompt
 
 NG_WORD = "成人向け"
 
@@ -21,26 +21,32 @@ def _book(metadata: dict[str, Any]) -> MstBook:
 
 
 def test_value_list_with_an_ng_word_is_left_out() -> None:
-    prompt = convert_to_book_prompt(_book({"value": ["エッセイ", NG_WORD]}), 1)
+    prompt = convert_to_book_prompt(
+        _book({"value": ["エッセイ", NG_WORD]}), 1, [NG_WORD]
+    ).text
     assert prompt == "1冊目 title:Title\nsummary:Summary\nmetadata:\n"
 
 
 def test_value_list_without_an_ng_word_is_kept() -> None:
-    prompt = convert_to_book_prompt(_book({"value": ["エッセイ", "旅行"]}), 1)
+    prompt = convert_to_book_prompt(
+        _book({"value": ["エッセイ", "旅行"]}), 1, [NG_WORD]
+    ).text
     assert prompt == (
         "1冊目 title:Title\nsummary:Summary\nmetadata:\n* value: エッセイ, 旅行\n"
     )
 
 
 def test_ng_words_are_checked_only_in_the_value_list() -> None:
-    prompt = convert_to_book_prompt(_book({"subject": [NG_WORD]}), 1)
+    prompt = convert_to_book_prompt(_book({"subject": [NG_WORD]}), 1, [NG_WORD]).text
     assert prompt == (
         f"1冊目 title:Title\nsummary:Summary\nmetadata:\n* subject: {NG_WORD}\n"
     )
 
 
 def test_dict_with_only_null_values_is_left_out() -> None:
-    prompt = convert_to_book_prompt(_book({"creator": {"name": None, "id": None}}), 1)
+    prompt = convert_to_book_prompt(
+        _book({"creator": {"name": None, "id": None}}), 1, [NG_WORD]
+    ).text
     assert prompt == "1冊目 title:Title\nsummary:Summary\nmetadata:\n"
 
 
@@ -56,7 +62,7 @@ def test_no_metadata():
         metadata={},
     )
     expected = "1冊目 title:Test Book\nsummary:A book for testing.\nmetadata:\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -72,7 +78,7 @@ def test_metadata_string():
         metadata={"author": "John Doe"},
     )
     expected = "1冊目 title:String Test\nsummary:Testing string metadata\nmetadata:\n* author: John Doe\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -88,7 +94,7 @@ def test_metadata_string_empty():
         metadata={"author": ""},
     )
     expected = "1冊目 title:Empty String Test\nsummary:Testing empty string metadata\nmetadata:\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -104,7 +110,7 @@ def test_metadata_list():
         metadata={"tags": ["fiction", "novel"]},
     )
     expected = "1冊目 title:List Test\nsummary:Testing list metadata\nmetadata:\n* tags: fiction, novel\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -122,7 +128,7 @@ def test_metadata_list_empty():
     expected = (
         "1冊目 title:Empty List Test\nsummary:Testing empty list metadata\nmetadata:\n"
     )
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -138,7 +144,7 @@ def test_metadata_list_all_none():
         metadata={"tags": [None, None]},
     )
     expected = "1冊目 title:List All None\nsummary:Testing list with all None values\nmetadata:\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -155,7 +161,7 @@ def test_metadata_dict():
     )
     # dict の出力は {k:v} の順序が定義された順序で出力されるため、ここではリテラルで定義した順序を前提としています。
     expected = "1冊目 title:Dict Test\nsummary:Testing dict metadata\nmetadata:\n* info: pages:300,publisher:XYZ\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -173,7 +179,7 @@ def test_metadata_dict_empty():
     expected = (
         "1冊目 title:Empty Dict Test\nsummary:Testing empty dict metadata\nmetadata:\n"
     )
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -194,7 +200,7 @@ def test_skipped_keys():
     )
     # "bibRecordCategory" と "publicationPlace" はスキップされ、"genre" のみ出力される
     expected = "1冊目 title:Skipped Keys Test\nsummary:Testing skipped keys in metadata\nmetadata:\n* genre: Science Fiction\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -222,7 +228,7 @@ def test_multiple_metadata_keys_sorted():
         "* tags: Fiction, Drama\n"
         "* year: 2020\n"
     )
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
@@ -239,11 +245,11 @@ def test_metadata_with_none_value():
     )
     # "rating" は None なのでスキップされ、"review" のみ出力される
     expected = "1冊目 title:None Value Test\nsummary:Testing metadata with None value\nmetadata:\n* review: Good book\n"
-    result = convert_to_book_prompt(book, 1)
+    result = convert_to_book_prompt(book, 1, []).text
     assert result == expected
 
 
-def test_metadata_unsupported_type(caplog):
+def test_metadata_unsupported_type():
     book = MstBook(
         title="Unsupported Type Test",
         summary="Testing unsupported metadata type",
@@ -255,10 +261,6 @@ def test_metadata_unsupported_type(caplog):
         metadata={"pages": 300},  # int 型は対応外
     )
     expected = "1冊目 title:Unsupported Type Test\nsummary:Testing unsupported metadata type\nmetadata:\n"
-    result = convert_to_book_prompt(book, 1)
-    assert result == expected
-    # ログに「metadata に未対応の型が含まれています: 300」が記録されていることを確認
-    assert any(
-        "metadata に未対応の型が含まれています: 300" in record.message
-        for record in caplog.records
-    )
+    result = convert_to_book_prompt(book, 1, [])
+    assert result.text == expected
+    assert result.unsupported_values == (300,)

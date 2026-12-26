@@ -1,11 +1,5 @@
 from pathlib import Path
 
-
-def is_ng_word(v: str) -> bool:
-    """NGワードかどうかを判定する"""
-    return v in ng_word_list
-
-
 # NGワードリスト ※閲覧注意 ※先頭の数個が誤マッチするので除去
 # see: https://github.com/MosasoM/inappropriate-words-ja
 ng_word_list = [

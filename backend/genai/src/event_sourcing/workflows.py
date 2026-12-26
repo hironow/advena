@@ -45,11 +45,13 @@ from src.blob.storage import (
 )
 from src.book.feed import fetch_rss, parse_rss
 from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
+from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
 from src.domain.ndl_search import latest_all, thumbnail
 from src.event_sourcing.entity import radio_show as entity_radio_show
-from src.llm import agent, ng_word
+from src.llm import agent
+from src.llm.ng_word import ng_word_list
 from src.logger import logger
 from src.tts import google as tts_google
 from src.utils import get_now
@@ -265,8 +267,10 @@ def exec_run_agent_and_tts_workflow(
                 jp_e_code=mst_book.jp_e_code,
             )
         )
-        book_prompt = convert_to_book_prompt(mst_book, idx + 1)
-        llm_context += book_prompt + "\n"
+        book_prompt = convert_to_book_prompt(mst_book, idx + 1, ng_word_list)
+        for value in book_prompt.unsupported_values:
+            logger.warning(f"metadata に未対応の型が含まれています: {value}")
+        llm_context += book_prompt.text + "\n"
     logger.info(f"llm_context: {llm_context}")
 
     # agent: llm -> script
@@ -301,67 +305,6 @@ def exec_run_agent_and_tts_workflow(
         broadcasted_at=exec_date_jst,
     )
     return
-
-
-def convert_to_book_prompt(mst_book: MstBook, number: int) -> str:
-    """MstBookをLLMに渡すだけの情報にする"""
-    # linkはいらない
-    # metadataのnullばっかりの項目はいらない
-    # publishedはJSTに変換する
-    # thumbnail_linkもいらない
-
-    title = mst_book.title
-    summary = mst_book.summary
-
-    # metadataは全ての項目が null の場合はkeyを表示しない
-    # 1つでもnullでない場合は表示する(nullは None と表記)
-    metadata_str = ""
-    keys = mst_book.metadata.keys()
-    sorted_keys = sorted(keys)
-    for key in sorted_keys:
-        # skipして良いkey
-        if key in [
-            "bibRecordCategory",
-            "publicationPlace",
-            "title",
-            "identifier",
-            "price",
-            "language",
-            "extent",
-        ]:
-            continue
-
-        mdata = mst_book.metadata[key]
-        if mdata is None:
-            continue
-        # skipパターン
-        match mdata:
-            case str() if mdata == "":
-                continue
-            case list() if len(mdata) == 0 or all(x is None for x in mdata):
-                continue
-            case dict() if len(mdata) == 0 or all(x is None for x in mdata.values()):
-                continue
-        # displayパターン
-        match mdata:
-            case str():
-                metadata_str += f"* {key}: {mdata}\n"
-            case list():
-                # tagのようなものにsensitiveが入りやすい。全体に影響を与えるので割愛
-                if key in ["value"]:
-                    if any(ng_word.is_ng_word(str(d)) for d in mdata):
-                        continue
-
-                metadata_str += f"* {key}: {', '.join([str(d) for d in mdata])}\n"
-
-            case dict():
-                metadata_str += (
-                    f"* {key}: {','.join([f'{k}:{v}' for k, v in mdata.items()])}\n"
-                )
-            case _:
-                logger.warning(f"metadata に未対応の型が含まれています: {mdata}")
-
-    return f"{number}冊目 title:{title}\nsummary:{summary}\nmetadata:\n{metadata_str}"
 
 
 if __name__ == "__main__":

@@ -1,7 +1,3 @@
-from .subset import is_ng_word
+from .subset import ng_word_list
 
-__all__ = ["is_ng_word"]
-
-
-if __name__ == "__main__":
-    print(is_ng_word("XXX"))
+__all__ = ["ng_word_list"]
