@@ -14,7 +14,7 @@ import Glossary.Claim
 namespace Glossary.Advena
 
 inductive Term where
-  | ndlFeed | feedItem | itemDate | bibMetadata | coverImage | masterdata | collectionRun
+  | ndlFeed | feedItem | itemDate | releaseDate | bibMetadata | coverImage | masterdata | collectionRun
   | broadcastDay | broadcastSlot | radioShow | showCreating
   | docCreatedEvent | redelivery | deadLetter
   | showScript | showAudio | productionRun | noItemsDay | publishedShow | productionHalt
@@ -43,6 +43,9 @@ def terms : List (Entry Term Ctx) := [
     defDeps := [feedItem],
     anchors := ["backend/genai/src/domain/feed_item.py#published_parsed = feed.get(\"published_parsed\")",
                 "backend/genai/src/domain/broadcast_day.py#future[link] = mst_book"] },
+  { id := releaseDate, label := "発売日", context := .collection,
+    gloss := "本が発売される日付。NDL の記録の dcterms:issued に、出版社が登録した日付が入る。年月日まで書かれ、暦に実在する日付だけを発売日とみなす。月までの記録（例: 2027.1）には発売日が無いとする。番組は、番組対象日を発売日とする本を紹介する（2026-12-26 に所有者が決めた）",
+    defDeps := [feedItem] },
   { id := bibMetadata, label := "書誌メタデータ", context := .collection,
     gloss := "ISBN または JP-e コードで OAI-PMH から取る書誌情報。private/oai_pmh/ にキャッシュする",
     defDeps := [feedItem],

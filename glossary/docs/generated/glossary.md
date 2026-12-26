@@ -11,6 +11,7 @@
 | 新着書誌フィード | `ndlFeed` | collection | 国立国会図書館サーチが提供する新着書誌の RSS。latest_all(size) が URL を組み立て、fetch_rss が 300 秒のタイムアウトで取得する。取得した XML は GCS の private/rss/ にキャッシュする |  |  |
 | フィード項目 | `feedItem` | collection | 新着書誌フィードの 1 項目。タイトル、要約、リンク、ISBN または JP-e コード、項目日時を持つ | 新着書誌フィード |  |
 | 項目日時 | `itemDate` | collection | フィード項目の pubDate（feedparser の published）。split_books が JST の日付に直して番組対象日と比べ、過去・当日・未来に分ける。発売日ではない。NDL サーチの OpenSearch API で同じ記録を見ると、pubDate は時刻つきで発売日より前の日時（例: pubDate 2026-11-01 18:34、発売日 2026-12-11）で、発売日は dcterms:issued にある（2026-11-14 取得の 2 件で確認。advena が使う bib.xml の RSS で同じかは未確認）。NDL は pubDate の意味を文書で定義していない | フィード項目 |  |
+| 発売日 | `releaseDate` | collection | 本が発売される日付。NDL の記録の dcterms:issued に、出版社が登録した日付が入る。年月日まで書かれ、暦に実在する日付だけを発売日とみなす。月までの記録（例: 2027.1）には発売日が無いとする。番組は、番組対象日を発売日とする本を紹介する（2026-12-26 に所有者が決めた） | フィード項目 |  |
 | 書誌メタデータ | `bibMetadata` | collection | ISBN または JP-e コードで OAI-PMH から取る書誌情報。private/oai_pmh/ にキャッシュする | フィード項目 |  |
 | 書影 | `coverImage` | collection | 本の表紙の画像。番組にも本棚にも出さない（2026-12-26 に所有者が決めた）。以前は NDL サーチの書影 API の URL を番組文書に保存していたが、NDL はこの API を 2026-03-31 に終了した（NDL サーチのお知らせ）。前の版が保存した番組文書には thumbnail_url が残るが、どこも読まない | フィード項目 |  |
 | 結合マスタデータ | `masterdata` | collection | 1 回の収集で得たフィード項目と書誌メタデータを結合した JSON。private/masterdata/{番組対象日}_{UUID}.json に置く。ファイル名は収集ごとに変わるので、同じ日の別の収集が、番組文書の指すファイルを上書きすることはない。番組文書はこのパスを持ち、制作実行はここから項目を選ぶ | フィード項目, 書誌メタデータ |  |
