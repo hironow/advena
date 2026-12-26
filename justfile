@@ -57,10 +57,11 @@ core-shell-gate:
       -allow-import collections.abc -allow-import datetime -allow-import pydantic \
       -allow-import re -allow-import urllib.parse -allow-import zoneinfo \
       -glossary-anchors "$anchors" -decisions shell-decisions.txt
-    # The frontend: only who may sign in. The tool follows a relative import, not an `@/` one.
+    # The frontend: who may sign in, and which page opens. The tool follows a relative import, not an `@/` one.
     cd ../../frontend/web
     go run github.com/hironow/skills/core-shell-gate/assets/core-shell-gate@{{skills_commit}} \
-      -lang ts -module . -core lib/domain -shell auth.ts -decisions shell-decisions.txt
+      -lang ts -module . -core lib/domain -shell auth.ts -shell auth.config.ts -shell middleware.ts \
+      -decisions shell-decisions.txt
 
 # A test in tests/domain notices each flipped decision of the core (src/domain, and lib/domain of the frontend); mutation-survivors.txt says why the rest cannot be noticed.
 mutation-sweep:
