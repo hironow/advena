@@ -85,8 +85,10 @@ src/event_sourcing/entity/radio_show.py	get	not doc.exists	branch	Firestore は�
 src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ値の文書が複数ありうる。1 件に決まるときだけ返す
 src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
 src/event_sourcing/entity/radio_show.py	get_by_field	len(docs) > 1	nesting	1 件でないときに、重複と 0 件を分ける位置
-src/event_sourcing/entity/radio_show.py	radioShow	radio_show_id = utils.new_id()	anchor	文書の ID は乱数で作るので shell に置く
+src/event_sourcing/entity/radio_show.py	broadcastSlot	def _create_in_transaction(	anchor	1 日 1 本を守る「無ければ作る」。Firestore のトランザクションなので adapter に置く
+src/event_sourcing/entity/radio_show.py	_create_in_transaction	doc_ref.get(transaction=transaction).exists	branch	Firestore は、無い文書を例外でなく exists で知らせる。確認と書き込みを 1 つのトランザクションに置いて、並行する収集が同じ日の番組を 2 つ作るのを防ぐ
 src/event_sourcing/entity/radio_show.py	showCreating	status="creating"	anchor	作成時に保存する状態。値は固定で、判断は無い
+src/event_sourcing/entity/radio_show.py	new	not created	branch	トランザクションの結果を呼び出し元に返す。作らなかったときは、作成イベントも送らない
 src/event_sourcing/entity/radio_show.py	new	use_emulator	branch	エミュレータには Eventarc が無いので、文書の作成イベントを自分で送る
 src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開済みを作り直さない判断は main.py にあり、#227 で移す
 src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
@@ -128,6 +130,8 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	prefix_dir =
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at is not None	branch	broadcasted_at は省略できる引数で、あるときだけ検査する
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は日付が一意に決まらないので、保存する前に止める
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	broadcasted_at.tzinfo is None	nesting	省略できる broadcasted_at が渡されたときだけ行う検査の位置
+src/event_sourcing/workflows.py	collectionRun	if entity_radio_show.any_broadcasted_between(	anchor	収集の前に、その日の番組文書があるかを Firestore に問い合わせる。日付の範囲は domain/show_production.py が決める
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	entity_radio_show.any_broadcasted_between(*broadcast_day_bounds(day))	branch	その日の番組文書があれば、NDL への数百件の問い合わせを省く。日付の範囲は domain/show_production.py が決める
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_xml is None	branch	キャッシュがあれば読み、無ければ NDL から取る。どちらを読むかの順番
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	raw_xml == ""	branch	NDL の応答の本文が空なら、解析せずに止める
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	raw_xml == ""	nesting	NDL から取ったときだけ行う検査の位置
@@ -150,23 +154,21 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n  
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.published or utcnow	branch	日時の無い項目を今日とみなす業務の判断。#227 で移す。今は convert_to_entry_item が先に失敗するので通らない
 src/event_sourcing/workflows.py	masterdata	rss_sig = last_build_date.strftime	anchor	結合マスタデータのファイル名。GCS に置く形式なので shell に置く
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob is None	branch	直前の行で name を読んでいて、put_combined_json_file は None を返さないので、真にならない。#227 で消す
-src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(result_blob.name, broadcasted_at)	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
+src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
+src/event_sourcing/workflows.py	radioShow	entity_radio_show.new(day.isoformat(), result_blob.name, show_time)	anchor	番組対象日を文書の ID にする。日付は domain/show_production.py が決め、ここは Firestore の ID の形に直すだけ
+src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	creating is None	branch	別の収集が先に作ったときは、ログに残して終える。作らない判断は entity のトランザクションの中で済んでいる
 src/event_sourcing/workflows.py	productionRun	def exec_run_agent_and_tts_workflow	anchor	制作実行の入口。読み込み、LLM、音声の合成、保存の順番を決める
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	masterdata_blob_path == ""	branch	空のパスで結合マスタデータを読みに行かないための入力検査
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date is not None	branch	exec_date は省略できる引数で、あるときだけ検査する
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date.tzinfo is None	nesting	省略できる exec_date が渡されたときだけ行う検査の位置
-src/event_sourcing/workflows.py	broadcastDay	exec_date_jst = datetime.now(JST)	anchor	現在時刻を読むので shell に置く。指定が無ければ今日にする判断は #227 で移す
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	exec_date is not None	branch	番組対象日の指定が無ければ今日にする業務の判断。#227 で移す
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
 src/event_sourcing/workflows.py	noItemsDay	if len(current) == 0:	anchor	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	len(current) == 0	branch	該当なしの日に制作を終える業務の判断。業務側の条項が決まってから #227 で移す
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	convert_to_book_prompt(mst_book, idx + 1, ng_word_list)	pingpong	本ごとの繰り返しで、間にある I/O は未対応の値の警告ログだけ。次に読むものは変えない
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	extract_script_block(result)	pingpong	LLM の応答から台本を取り出す。応答はプロンプトを送った後にしか得られない
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	script is None	branch	応答に台本が無ければ、保存と音声の合成をせずに制作を止める
-src/event_sourcing/workflows.py	showScript	script_blob = put_tts_script_file(radio_show_id, script)	anchor	番組台本を GCS に保存する I/O
+src/event_sourcing/workflows.py	showScript	script_blob = put_tts_script_file(signature, script)	anchor	番組台本を GCS に保存する I/O
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	recorded is None	branch	音声の合成の応答が無ければ、保存と公開をせずに制作を止める
 src/event_sourcing/workflows.py	productionHalt	raise ValueError("recorded が取得できませんでした。")	anchor	音声の合成の失敗を例外で伝える。main.py が 500 を返し、Pub/Sub が再配信する
-src/event_sourcing/workflows.py	showAudio	audio_blob = put_tts_audio_file(radio_show_id, bs)	anchor	番組音声を GCS に保存する I/O
+src/event_sourcing/workflows.py	showAudio	audio_blob = put_tts_audio_file(signature, bs)	anchor	番組音声を GCS に保存する I/O
 src/event_sourcing/workflows.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
 src/llm/agent.py	<module>	os.getenv("CI") == "true"	branch	CI では、外部の計測サービス（weave と Laminar）に接続しない
 src/llm/agent.py	call_agent_with_dataset	"<think>" not in result	branch	考えた跡の無い応答は作り直すという業務の判断の一部。#227 で移す
@@ -228,13 +230,12 @@ src/main.py	add_user	user.get("status") == "created"	branch	作成済みの利�
 src/main.py	add_radio_show	"/" not in document	branch	Eventarc の document は collection/id の形。区切りが無いものは読めない
 src/main.py	add_radio_show	document.count("/") != 1	branch	Eventarc の document は collection/id の形。子コレクションの文書は対象外
 src/main.py	add_radio_show	"/" not in document or document.count("/") != 1	branch	Eventarc の document の形の検査。合わないイベントには 400 を返す
-src/main.py	add_radio_show	not utils.is_valid_uuid(radio_show_id)	branch	id は UUID で作る決まり。違うものは Firestore を読まずに 400 を返す
-src/main.py	add_radio_show	not utils.is_valid_uuid(radio_show_id)\n            or radio_shows != entity_radio_show.RadioShow.__collection__	branch	番組文書でないイベントには、Firestore を読まずに 400 を返す
 src/main.py	add_radio_show	radio_shows != entity_radio_show.RadioShow.__collection__	branch	この入口が扱うのは radio_shows の文書だけ
 src/main.py	add_radio_show	doc is None	branch	文書が無いことを、HTTP の 404 で返す
 src/main.py	productionRun	if doc.status == "created":	anchor	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
 src/main.py	add_radio_show	doc.status == "created"	branch	公開済みの番組を作り直さない業務の判断。業務側の条項が決まってから #227 で移す
 src/main.py	productionRun	workflows.exec_run_agent_and_tts_workflow(	anchor	制作実行を起動する呼び出し。HTTP の要求を受けた入口なので shell に置く
+src/main.py	broadcastDay	broadcast_time(doc.broadcasted_at, doc.created_at)	anchor	番組文書から読んだ値を渡す呼び出し。どちらの日時を使うかは domain/show_production.py が決める
 src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}")	anchor	制作の失敗を 500 で返す入口。Pub/Sub は成功でない応答を再配信する
 src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の要求の種類。Cloud Scheduler との約束の値なので入口に置く
 src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い

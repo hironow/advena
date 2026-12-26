@@ -207,11 +207,34 @@ def get_by_field(field: str, value: Any) -> RadioShow | None:
     return None
 
 
-def new(masterdata_blob_path: str, broadcasted_at: datetime | None) -> RadioShow:
+def any_broadcasted_between(first: datetime, after_last: datetime) -> bool:
+    """broadcasted_at が first 以後、after_last より前のラジオショーがあるか。"""
+    shows = (
+        db.collection(RadioShow.__collection__)
+        .where("broadcasted_at", ">=", first)
+        .where("broadcasted_at", "<", after_last)
+        .limit(1)
+        .stream()
+    )
+    return any(True for _ in shows)
+
+
+@transactional
+def _create_in_transaction(
+    transaction: Transaction, doc_ref: DocumentReference, data: dict[str, Any]
+) -> bool:
+    if doc_ref.get(transaction=transaction).exists:
+        return False
+    transaction.set(doc_ref, data)
+    return True
+
+
+def new(
+    radio_show_id: str, masterdata_blob_path: str, broadcasted_at: datetime
+) -> RadioShow | None:
     """
-    新規ラジオショーを作成する。
+    新規ラジオショーを作成する。同じ ID のラジオショーが既にあれば、作らずに None を返す。
     """
-    radio_show_id = utils.new_id()
     radio_show = RadioShow(
         id=radio_show_id,
         version=RadioShow.__current_version__,
@@ -224,10 +247,14 @@ def new(masterdata_blob_path: str, broadcasted_at: datetime | None) -> RadioShow
         doc_ref: DocumentReference = db.collection(RadioShow.__collection__).document(
             radio_show_id
         )
-        doc_ref.set(radio_show.model_dump())
+        created = _create_in_transaction(
+            db.transaction(), doc_ref, radio_show.model_dump()
+        )
     except GoogleAPICallError as e:
         logger.error(f"Error creating radio show {radio_show_id}: {e}")
         raise e
+    if not created:
+        return None
 
     if use_emulator:
         data = {"id": radio_show_id}

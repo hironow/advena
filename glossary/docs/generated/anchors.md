@@ -22,14 +22,17 @@
 | 結合マスタデータ | `masterdata` | `backend/genai/src/event_sourcing/workflows.py` | `rss_sig = last_build_date.strftime` |
 | 収集実行 | `collectionRun` | `backend/genai/src/main.py` | `KIND_LATEST_ALL = "latest_all"` |
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_fetch_rss_and_oai_pmh_workflow` |
-| 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `creating = entity_radio_show.new(result_blob.name, broadcasted_at)` |
-| 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/workflows.py` | `exec_date_jst = datetime.now(JST)` |
+| 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `if entity_radio_show.any_broadcasted_between(` |
+| 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `creating = entity_radio_show.new(` |
+| 番組対象日 | `broadcastDay` | `backend/genai/src/domain/show_production.py` | `def broadcast_day(` |
+| 番組対象日 | `broadcastDay` | `backend/genai/src/main.py` | `broadcast_time(doc.broadcasted_at, doc.created_at)` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/domain/broadcast_day.py` | `elif published_date == target_date:` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `broadcasted_at: datetime | None = None` |
 | 放送枠 | `broadcastSlot` | `docs/zenn-article.md` | `ラジオ番組の提供は1日1回のみです` |
+| 放送枠 | `broadcastSlot` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _create_in_transaction(` |
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `class RadioShow(RadioShowId)` |
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `__collection__ = "radio_shows"` |
-| 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `radio_show_id = utils.new_id()` |
+| 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/workflows.py` | `entity_radio_show.new(day.isoformat(), result_blob.name, show_time)` |
 | 制作待ち | `showCreating` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `status: Literal["creating"] | Literal["created"]` |
 | 制作待ち | `showCreating` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `status="creating"` |
 | 文書作成イベント | `docCreatedEvent` | `scripts/bind-eventarc-invoke.sh` | `--event-filters="type=google.cloud.firestore.document.v1.created"` |
@@ -41,10 +44,10 @@
 | 配信打ち切り | `deadLetter` | `scripts/update-eventarc-trigger.sh` | あってはならない: `--max-delivery-attempts` |
 | 配信打ち切り | `deadLetter` | `scripts/bind-eventarc-invoke.sh` | `subscriptionは手動で作成する` |
 | 番組台本 | `showScript` | `backend/genai/src/blob/storage.py` | `blob_path = f"{RADIO_SHOW_SCRIPT_DIR}/{signature}.txt"` |
-| 番組台本 | `showScript` | `backend/genai/src/event_sourcing/workflows.py` | `script_blob = put_tts_script_file(radio_show_id, script)` |
+| 番組台本 | `showScript` | `backend/genai/src/event_sourcing/workflows.py` | `script_blob = put_tts_script_file(signature, script)` |
 | 番組台本 | `showScript` | `backend/genai/src/domain/show_script.py` | `def extract_script_block` |
 | 番組音声 | `showAudio` | `backend/genai/src/blob/storage.py` | `blob_path = f"{RADIO_SHOW_AUDIO_DIR}/{signature}.mp3"` |
-| 番組音声 | `showAudio` | `backend/genai/src/event_sourcing/workflows.py` | `audio_blob = put_tts_audio_file(radio_show_id, bs)` |
+| 番組音声 | `showAudio` | `backend/genai/src/event_sourcing/workflows.py` | `audio_blob = put_tts_audio_file(signature, bs)` |
 | 番組音声 | `showAudio` | `backend/genai/src/tts/google.py` | `VOICE_NAME = "ja-JP-Neural2-B"` |
 | 制作実行 | `productionRun` | `backend/genai/src/main.py` | `if doc.status == "created":` |
 | 制作実行 | `productionRun` | `backend/genai/src/main.py` | `workflows.exec_run_agent_and_tts_workflow(` |

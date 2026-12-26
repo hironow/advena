@@ -1,6 +1,7 @@
 import json
 from datetime import datetime
 from types import SimpleNamespace
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -96,3 +97,29 @@ def test_published_books_carry_no_cover_image(
             }
         ]
     ]
+
+
+def test_public_files_cannot_be_guessed_from_the_day(
+    monkeypatch: pytest.MonkeyPatch, datasets: list[str]
+) -> None:
+    signatures: list[str] = []
+
+    def _put(signature: str, content: object) -> SimpleNamespace:
+        signatures.append(signature)
+        return SimpleNamespace(public_url=f"http://example.com/{signature}")
+
+    monkeypatch.setattr(workflows, "get_json_file", lambda path: _masterdata({}))
+    monkeypatch.setattr(workflows, "put_tts_script_file", _put)
+    monkeypatch.setattr(workflows, "put_tts_audio_file", _put)
+
+    for _ in range(2):
+        workflows.exec_run_agent_and_tts_workflow(
+            "2025-02-11", "private/m.json", BROADCAST_DAY
+        )
+
+    script, audio, second_script, _ = signatures
+    assert script == audio
+    assert script != second_script
+    show_id, unguessable = script.split("_")
+    assert show_id == "2025-02-11"
+    assert UUID(unguessable).version == 4

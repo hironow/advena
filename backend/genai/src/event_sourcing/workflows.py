@@ -24,7 +24,7 @@
 import io
 import json
 import time
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 import feedparser  # type: ignore
@@ -49,13 +49,18 @@ from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
 from src.domain.ndl_search import latest_all
+from src.domain.show_production import (
+    broadcast_day,
+    broadcast_day_bounds,
+    broadcast_time,
+)
 from src.domain.show_script import extract_script_block
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.llm import agent
 from src.llm.ng_word import ng_word_list
 from src.logger import logger
 from src.tts import google as tts_google
-from src.utils import get_now
+from src.utils import get_now, new_id
 
 
 class MstBooks(RootModel[dict[str, MstBook]]):
@@ -90,6 +95,13 @@ def exec_fetch_rss_and_oai_pmh_workflow(
             raise ValueError("broadcasted_at must be timezone-aware.")
 
     utcnow = get_now()
+    show_time = broadcast_time(broadcasted_at, utcnow)
+    day = broadcast_day(show_time)
+    # NDL への数百件の問い合わせの前に確かめる
+    if entity_radio_show.any_broadcasted_between(*broadcast_day_bounds(day)):
+        logger.info(f"{day} の番組は既にあるので、収集しません。")
+        return
+
     try:
         cached_xml = get_closest_cached_rss_file(utcnow, prefix_dir, suffix_dir)
     except ValueError as e:
@@ -200,7 +212,10 @@ def exec_fetch_rss_and_oai_pmh_workflow(
         raise ValueError("combined masterdata がアップロードできませんでした。")
 
     # Firestore recordをここで creating で作成する
-    creating = entity_radio_show.new(result_blob.name, broadcasted_at)
+    creating = entity_radio_show.new(day.isoformat(), result_blob.name, show_time)
+    if creating is None:
+        logger.info(f"{day} の番組は、別の収集が先に作りました。")
+        return
     logger.info(f"[COMMAND] radio_show.new creating: {creating}")
 
     # 後続処理はeventarcが行う
@@ -211,18 +226,17 @@ def exec_fetch_rss_and_oai_pmh_workflow(
 def exec_run_agent_and_tts_workflow(
     radio_show_id: str,
     masterdata_blob_path: str,
-    exec_date: datetime | None = None,
+    broadcasted_at: datetime,
 ) -> None:
     logger.info("start exec_run_agent_and_tts_workflow ...")
     logger.info(
-        f"radio_show_id: {radio_show_id}, masterdata_blob_path: {masterdata_blob_path}, exec_date: {exec_date}"
+        f"radio_show_id: {radio_show_id}, masterdata_blob_path: {masterdata_blob_path}, broadcasted_at: {broadcasted_at}"
     )
     if masterdata_blob_path == "":
         raise ValueError("masterdata_blob_path is empty.")
-    if exec_date is not None:
-        # must timezone-aware
-        if exec_date.tzinfo is None:
-            raise ValueError("broadcasted_at must be timezone-aware.")
+    # must timezone-aware
+    if broadcasted_at.tzinfo is None:
+        raise ValueError("broadcasted_at must be timezone-aware.")
 
     # load masterdata
     try:
@@ -234,17 +248,14 @@ def exec_run_agent_and_tts_workflow(
         raise e
 
     # 以降はJSTでの処理
-    exec_date_jst = datetime.now(JST)
-    if exec_date is not None:
-        # 実行対象の日時を上書き
-        exec_date_jst = exec_date.astimezone(JST)
+    broadcasted_at_jst = broadcasted_at.astimezone(JST)
     mst_map = mst_books_loaded.root
-    past, current, future = split_books(mst_map, exec_date_jst)
+    past, current, future = split_books(mst_map, broadcasted_at_jst)
     logger.info("Success to split books.")
     logger.info(f"past: {len(past)}, current: {len(current)}, future: {len(future)}")
 
     if len(current) == 0:
-        logger.error(f"{exec_date} に放送可能な書籍がありませんでした。")
+        logger.error(f"{broadcasted_at} に放送可能な書籍がありませんでした。")
         return
 
     # agent: prompting
@@ -280,7 +291,9 @@ def exec_run_agent_and_tts_workflow(
     logger.info(f"radio show script: {script}")
 
     # upload: script
-    script_blob = put_tts_script_file(radio_show_id, script)
+    # 誰でも読めるファイルなので、日付の ID だけでは URL を推測できない名前にする
+    signature = f"{radio_show_id}_{new_id()}"
+    script_blob = put_tts_script_file(signature, script)
     script_public_url = script_blob.public_url
 
     # start: script -> audio
@@ -289,7 +302,7 @@ def exec_run_agent_and_tts_workflow(
         raise ValueError("recorded が取得できませんでした。")
 
     bs = io.BytesIO(recorded.audio_content)
-    audio_blob = put_tts_audio_file(radio_show_id, bs)
+    audio_blob = put_tts_audio_file(signature, bs)
     audio_public_url = audio_blob.public_url
 
     # created に更新
@@ -298,7 +311,7 @@ def exec_run_agent_and_tts_workflow(
         audio_public_url,
         script_public_url,
         save_books,
-        broadcasted_at=exec_date_jst,
+        broadcasted_at=broadcasted_at_jst,
     )
     return
 

@@ -14,16 +14,16 @@
 | 書誌メタデータ | `bibMetadata` | collection | ISBN または JP-e コードで OAI-PMH から取る書誌情報。private/oai_pmh/ にキャッシュする | フィード項目 |  |
 | 書影 | `coverImage` | collection | 本の表紙の画像。番組にも本棚にも出さない（2026-12-26 に所有者が決めた）。以前は NDL サーチの書影 API の URL を番組文書に保存していたが、NDL はこの API を 2026-03-31 に終了した（NDL サーチのお知らせ）。前の版が保存した番組文書には thumbnail_url が残るが、どこも読まない | フィード項目 |  |
 | 結合マスタデータ | `masterdata` | collection | 1 回の収集で得たフィード項目と書誌メタデータを結合した JSON。ファイル名は RSS の lastBuildDate から作り、private/masterdata/ に置く。番組文書はこのパスを持ち、制作実行はここから項目を選ぶ | フィード項目, 書誌メタデータ |  |
-| 収集実行 | `collectionRun` | collection | POST /async_task（kind=latest_all）で始まる処理。フィードと書誌を取り込み、結合マスタデータを書き、最後に制作待ちの番組文書を 1 つ作る。呼ばれるたびに新しい文書を作り、同じ日の文書が既にあるかは確かめない。起動元は Cloud Scheduler とされるが、ジョブの設定はリポジトリにない | 新着書誌フィード, 結合マスタデータ | 番組文書, 過去日指定の収集 |
-| 番組対象日 | `broadcastDay` | production | その番組で紹介する本を選ぶ JST の日付。番組文書に broadcasted_at があればその日、無ければ制作実行を始めた時刻の JST 日付になる（exec_date_jst）。項目日時がこの日付に等しい項目だけを紹介する。公開時に broadcasted_at として書き戻され、一覧の並び順に使われる | 項目日時 | 制作実行, 番組文書 |
-| 放送枠 | `broadcastSlot` | publication | 番組対象日 1 日につき 1 本だけ番組を公開できる、という枠。業務上の言明（docs/zenn-article.md「ラジオ番組の提供は1日1回のみです」）による。コードにはこの枠を守る確認がない | 番組対象日 |  |
-| 番組文書 | `radioShow` | production | Firestore の radio_shows コレクションの 1 文書。収集実行が status=creating で作り、制作実行が公開する。ID は新しい UUID で、番組対象日からは決まらない | 結合マスタデータ |  |
+| 収集実行 | `collectionRun` | collection | POST /async_task（kind=latest_all）で始まる処理。番組対象日の番組文書が既にあれば、NDL に問い合わせずに終わる。無ければフィードと書誌を取り込み、結合マスタデータを書き、最後に制作待ちの番組文書を 1 つ作る。同時に走った別の収集が先に作っていれば、作らない。起動元は Cloud Scheduler とされるが、ジョブの設定はリポジトリにない | 新着書誌フィード, 結合マスタデータ | 番組文書, 過去日指定の収集 |
+| 番組対象日 | `broadcastDay` | production | その番組で紹介する本を選ぶ JST の日付。収集のときに決まり、過去日の指定があればその日、無ければ収集した日になる。番組文書の ID と broadcasted_at に残るので、制作が遅れても変わらない。broadcasted_at の無い古い番組文書では created_at の日とする。項目日時がこの日付に等しい項目だけを紹介する。一覧は broadcasted_at の順に並ぶ | 項目日時 | 制作実行, 番組文書 |
+| 放送枠 | `broadcastSlot` | publication | 番組対象日 1 日につき 1 本だけ番組を公開できる、という枠。業務上の言明（docs/zenn-article.md「ラジオ番組の提供は1日1回のみです」）による。番組文書の ID が番組対象日で、トランザクションの中で「無ければ作る」ので、同じ日の番組文書は 2 つできない | 番組対象日 |  |
+| 番組文書 | `radioShow` | production | Firestore の radio_shows コレクションの 1 文書。収集実行が status=creating で作り、制作実行が公開する。ID は番組対象日（例: 2026-12-26）。1 日 1 本の決まりを入れる前の版が作った番組文書の ID は UUID | 結合マスタデータ |  |
 | 制作待ち | `showCreating` | production | 番組文書の status が creating の状態。配信を待っている、制作中、該当なしで配信が終わった後、配信が打ち切られた後、の 4 つの状況を区別しない。一覧には出ない | 番組文書 |  |
 | 文書作成イベント | `docCreatedEvent` | delivery | Firestore の文書作成を Eventarc が Pub/Sub の push で /add_radio_show に届けるもの。少なくとも 1 回届き、重複も遅延もある。アプリは届くのを止められない。購読の ack 期限は 300 秒（scripts の設定値。本番の実設定は確かめていない） | 番組文書 |  |
 | 再配信 | `redelivery` | delivery | 応答が成功でないか、ack 期限（300 秒）までに返らないとき、Pub/Sub が同じイベントをもう一度届けること。間隔は 300〜600 秒（scripts の設定値）。前の制作実行がまだ動いていても再配信は起きる | 文書作成イベント |  |
 | 配信打ち切り | `deadLetter` | delivery | 再配信が上限回数に達したイベントを dead letter トピックに移すこと。上限回数は scripts で指定しておらず Pub/Sub の既定値に従う。dead letter の購読は手動で作るとされ、番組文書の状態を変える処理はない | 再配信 |  |
-| 番組台本 | `showScript` | production | LLM の応答の <script> ブロックにある読み上げ文。public/radio_show_script/{番組文書の ID}.txt に保存し、公開 URL で配る。同じ番組の制作実行は同じパスに上書きする | 番組文書 |  |
-| 番組音声 | `showAudio` | production | 番組台本を Cloud Text-to-Speech（ja-JP-Neural2-B、MP3）で読み上げた音声。public/radio_show_audio/{番組文書の ID}.mp3 に上書き保存する | 番組台本 |  |
+| 番組台本 | `showScript` | production | LLM の応答の <script> ブロックにある読み上げ文。public/radio_show_script/{番組文書の ID}_{UUID}.txt に保存し、公開 URL で配る。ファイル名は制作実行ごとに変わるので、前の制作実行のファイルを上書きせず、日付から URL を推測できない | 番組文書 |  |
+| 番組音声 | `showAudio` | production | 番組台本を Cloud Text-to-Speech（ja-JP-Neural2-B、MP3）で読み上げた音声。public/radio_show_audio/{番組文書の ID}_{UUID}.mp3 に保存する。UUID は同じ制作実行の番組台本と同じ | 番組台本 |  |
 | 制作実行 | `productionRun` | production | 文書作成イベント 1 回分の処理。/add_radio_show が status を読み、created なら 204 で終える。そうでなければ番組対象日の項目を選び、LLM で台本を作って保存し、音声を作って保存し、公開する。status の確認と公開は別々の書き込みで、その間を守る排他はない。uvicorn の 1 プロセスが、イベントループを止めたまま同期に実行する | 文書作成イベント, 番組文書, 番組対象日, 番組台本, 番組音声 |  |
 | 該当なし | `noItemsDay` | production | 番組対象日に項目日時が一致する項目が 0 件のこと。制作実行はログを残して戻り、/add_radio_show は 204 を返すので配信は成功で終わり、番組文書は制作待ちのまま残る。業務上の言明は「新規出版がない日は提供されません」 | 番組対象日, 制作実行, 制作待ち |  |
 | 公開済み番組 | `publishedShow` | publication | status が created の番組文書。番組音声と番組台本の公開 URL、紹介した本、番組対象日を持ち、サインインした全聴取者に一覧で見える。取り下げる手段はコードにない | 番組文書, 番組台本, 番組音声, 番組対象日 |  |
@@ -32,7 +32,7 @@
 | skipped | `showSkipped` | production | 番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける | 番組文書, 番組対象日 | 該当なし |
 | failed | `showFailed` | production | 制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ | 番組文書 | 回収処理, 配信打ち切り |
 | 回収処理 | `recoveryRun` | operations | 作成から 3 時間を過ぎ、有効な制作権の無い creating と producing の番組を failed にする処理。毎日の収集（latest_all）の始めに動く。3 時間は、再配信の窓（5 回で約 75 分）と Cloud Run のタイムアウトの上限（60 分）の合計より長い | failed, 制作権 | 収集実行 |
-| 過去日指定の収集 | `staffRerun` | operations | 運用者が /async_task に broadcasted_at を付けて呼び、過去の日の番組文書を作ること。radio_show.py のコメントが想定している。その日の番組が既にあっても作れる | 収集実行, 番組対象日 |  |
+| 過去日指定の収集 | `staffRerun` | operations | 運用者が /async_task に broadcasted_at を付けて呼び、過去の日の番組文書を作ること。その日の番組文書が既にあれば何もしない。作り直すには、先にその番組文書を消す | 収集実行, 番組対象日 |  |
 | 聴取者 | `listener` | account | 許可されたドメインかメールアドレスの Google アカウントでサインインした人。公開済み番組の一覧を読める |  |  |
 | 利用者文書 | `userDoc` | account | users コレクションの 1 文書。サインイン時に firebase_uid で探し、無ければトランザクションの中で status=creating、version 0 で作る。/add_user が created にする。Python 側で読み出すときの移行（版 0 から 1）も creating を created に変える | 聴取者 |  |
 | 登録キーワード | `userKeyword` | account | users/{id}/keywords の文書。データの型はあるが、書き込む経路はコードにない（Firestore rules も write: false） | 利用者文書 |  |

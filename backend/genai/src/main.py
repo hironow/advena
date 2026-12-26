@@ -12,6 +12,7 @@ from src import utils
 from src.blob import storage
 from src.database.firestore import db
 from src.domain import ndl_search
+from src.domain.show_production import broadcast_time
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.logger import logger
@@ -113,12 +114,9 @@ async def add_radio_show(request: Request):
         logger.info(
             f"{event_id}: start adding collection: {radio_shows} in a radio_show: {radio_show_id}"
         )
-        if (
-            not utils.is_valid_uuid(radio_show_id)
-            or radio_shows != entity_radio_show.RadioShow.__collection__
-        ):
-            logger.error(f"{event_id}: invalid radio_show_id: {radio_show_id}")
-            return Response(content="invalid radio_show_id", status_code=400)
+        if radio_shows != entity_radio_show.RadioShow.__collection__:
+            logger.error(f"{event_id}: invalid collection: {radio_shows}")
+            return Response(content="invalid collection", status_code=400)
 
         # firestoreから取得
         doc = entity_radio_show.get(radio_show_id)
@@ -131,12 +129,10 @@ async def add_radio_show(request: Request):
             return Response(content="radio_show already created", status_code=204)
 
         # start workflow
-        masterdata_blob_path = doc.masterdata_blob_path
-        broadcasted_at = doc.broadcasted_at
         workflows.exec_run_agent_and_tts_workflow(
             radio_show_id,
-            masterdata_blob_path,
-            broadcasted_at,
+            doc.masterdata_blob_path,
+            broadcast_time(doc.broadcasted_at, doc.created_at),
         )
 
         logger.info(

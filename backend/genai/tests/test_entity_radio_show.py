@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 
@@ -7,6 +7,7 @@ from src.event_sourcing.entity.radio_show import (
     RadioShow,
     get,
     get_by_field,
+    new,
     update,
 )
 
@@ -145,3 +146,22 @@ def test_radio_get_not_found():
     """
     radio_show = get("nonexistent_radio_show")
     assert radio_show is None
+
+
+# ---------------------------------------------------------------------------
+# テストケース 6: 同じ日の収集が重なった場合の検証
+# ---------------------------------------------------------------------------
+def test_radio_new_keeps_the_show_that_already_exists():
+    """
+    同じ ID の番組文書が既にあるとき、new() は None を返し、文書を変えないことを検証する。
+    """
+    broadcasted_at = datetime(2026, 12, 26, 3, 0, tzinfo=UTC)
+    first = new("2026-12-26", "private/masterdata/first.json", broadcasted_at)
+
+    second = new("2026-12-26", "private/masterdata/second.json", broadcasted_at)
+
+    assert first is not None
+    assert second is None
+    show = get("2026-12-26")
+    assert show is not None
+    assert show.masterdata_blob_path == "private/masterdata/first.json"

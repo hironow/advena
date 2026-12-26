@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -102,6 +102,50 @@ def test_add_radio_show(monkeypatch):
 
     # then
     assert response.status_code == 204
+
+
+@pytest.mark.parametrize(
+    ("broadcasted_at", "expected"),
+    [
+        (
+            datetime(2026, 12, 20, 3, 0, tzinfo=UTC),
+            datetime(2026, 12, 20, 3, 0, tzinfo=UTC),
+        ),
+        (None, datetime(2026, 12, 26, 3, 0, tzinfo=UTC)),
+    ],
+)
+def test_add_radio_show_produces_for_the_stored_day(
+    monkeypatch, broadcasted_at, expected
+):
+    """
+    日付を ID に持つ番組を、保存した日時（無ければ収集した日時）の番組として制作することを検証する
+    """
+    # given
+    db.collection("radio_shows").document("2026-12-26").set(
+        {
+            "id": "2026-12-26",
+            "created_at": datetime(2026, 12, 26, 3, 0, tzinfo=UTC),
+            "status": "creating",
+            "masterdata_blob_path": "dummy/path",
+            "broadcasted_at": broadcasted_at,
+        }
+    )
+    produced: list[tuple[Any, ...]] = []
+    monkeypatch.setattr(
+        workflows,
+        "exec_run_agent_and_tts_workflow",
+        lambda *args: produced.append(args),
+    )
+
+    # when
+    response = client.post(
+        "/add_radio_show",
+        json={"id": "event1", "document": "radio_shows/2026-12-26"},
+    )
+
+    # then
+    assert response.status_code == 204
+    assert produced == [("2026-12-26", "dummy/path", expected)]
 
 
 def test_async_task_latest_all(monkeypatch):
