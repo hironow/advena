@@ -13,6 +13,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { isNoItemsDay } from "@/lib/domain/show-list";
 import type { RadioShow } from "@/lib/firestore/generated/entity_radio_show";
 import { useAtom } from "jotai";
 import { currentRadioShowIdAtom } from "@/lib/state";
@@ -47,6 +48,17 @@ const PureRadioShowItem = ({
     timeZone: "Asia/Tokyo",
   });
 
+  if (isNoItemsDay(radioShow.status)) {
+    return (
+      <SidebarMenuItem>
+        <div className="flex flex-col gap-1 p-2 text-sm text-sidebar-foreground/80">
+          <span>{displayDateStr}</span>
+          <span className="text-xs">新刊が見つかりませんでした</span>
+        </div>
+      </SidebarMenuItem>
+    );
+  }
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive}>
@@ -66,6 +78,7 @@ const PureRadioShowItem = ({
 
 export const RadioShowItem = memo(PureRadioShowItem, (prevProps, nextProps) => {
   if (prevProps.isActive !== nextProps.isActive) return false;
+  if (prevProps.radioShow.status !== nextProps.radioShow.status) return false;
   return true;
 });
 

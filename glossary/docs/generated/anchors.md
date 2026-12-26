@@ -61,9 +61,10 @@
 | 制作実行 | `productionRun` | `backend/genai/Dockerfile.prd` | `"uvicorn", "src.main:app", "--host"` |
 | 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if must_skip(len(mst_map)):` |
 | 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `return entity_radio_show.skip(radio_show_id, generation)` |
+| 該当なし | `noItemsDay` | `frontend/web/components/sidebar-history.tsx` | `新刊が見つかりませんでした` |
 | 該当なし | `noItemsDay` | `docs/zenn-article.md` | `新規出版がない日は提供されません` |
 | 公開済み番組 | `publishedShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "created"` |
-| 公開済み番組 | `publishedShow` | `frontend/web/lib/firestore/client-db.ts` | `where("status", "==", "created")` |
+| 公開済み番組 | `publishedShow` | `frontend/web/lib/domain/show-list.ts` | `return ["created", "skipped"];` |
 | 公開済み番組 | `publishedShow` | `frontend/web/firestore.rules` | `allow read: if isSignedIn();` |
 | 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `logger.error(f"/add_radio_show endpoint error: {e}", exc_info=True)` |
 | 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `entity_radio_show.return_production_right(radio_show_id, right.generation)` |
@@ -74,6 +75,7 @@
 | 制作権 | `productionRight` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _end_in_transaction(` |
 | 制作中 | `showProducing` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "producing"` |
 | skipped | `showSkipped` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `{"status": "skipped"}` |
+| skipped | `showSkipped` | `frontend/web/lib/domain/show-list.ts` | `return status === "skipped";` |
 | failed | `showFailed` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "failed"` |
 | 回収処理 | `recoveryRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_recovery_workflow` |
 | 回収処理 | `recoveryRun` | `backend/genai/src/main.py` | `workflows.exec_recovery_workflow()` |

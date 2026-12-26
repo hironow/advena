@@ -4,6 +4,7 @@
 // firebase packageのfirestoreを利用しているが、firebase-admin packageのfirestoreは利用しないこと
 
 import { db } from "../firebase/client";
+import { listedStatuses } from "../domain/show-list";
 import { collection, doc, getDoc, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { RADIO_SHOW_COLLECTION, USER_COLLECTION } from "./types";
 import type { User } from "./generated/entity_user";
@@ -42,9 +43,8 @@ type getRadioShowsSnapshotCallback = (radioShows: RadioShow[]) => void;
 
 export const getRadioShowsSnapshot = (cb: getRadioShowsSnapshotCallback) => {
   const q = query(
-    // status が created のものだけ取得 updated_at でソート、最新の公開が0番目
     collection(db, RADIO_SHOW_COLLECTION),
-    where("status", "==", "created"),
+    where("status", "in", listedStatuses()),
     orderBy("broadcasted_at", "desc"),
   );
   const unsubscribe = onSnapshot(q, (querySnapshot) => {
