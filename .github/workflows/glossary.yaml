@@ -50,5 +50,20 @@ jobs:
           "$RUNNER_TEMP/elan-init" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      # Without this file Quint asks the GitHub API for it, with no token, and fails when the runner's
+      # address is over the rate limit.
+      - name: Install the Quint evaluator (pinned release, checksum verified)
+        env:
+          # The evaluator that the Quint version in glossary/quint-version asks for
+          EVALUATOR_VERSION: v0.7.1
+          EVALUATOR_SHA256: ce0502bdef65dc26c242a9e56379a9bb26de6f3db38f0e3989339d46a542f5eb
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/quint_evaluator.tar.gz" \
+            "https://github.com/quint-co/quint/releases/download/evaluator/${EVALUATOR_VERSION}/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${EVALUATOR_SHA256}  $RUNNER_TEMP/quint_evaluator.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.quint/rust-evaluator-${EVALUATOR_VERSION}"
+          tar -xf "$RUNNER_TEMP/quint_evaluator.tar.gz" -C "$HOME/.quint/rust-evaluator-${EVALUATOR_VERSION}"
+
       - name: Run the glossary gate
         run: just glossary check
