@@ -122,7 +122,7 @@ src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	recorded is None
 src/event_sourcing/workflows.py	productionHalt	raise ValueError("recorded が取得できませんでした。")	anchor	音声の合成の失敗を例外で伝える。main.py が 500 を返し、Pub/Sub が再配信する
 src/event_sourcing/workflows.py	showAudio	audio_blob = put_tts_audio_file(signature, bs)	anchor	番組音声を GCS に保存する I/O
 src/llm/agent.py	<module>	os.getenv("CI") == "true"	branch	CI では、外部の計測サービス（weave と Laminar）に接続しない
-src/llm/agent.py	call_agent_with_dataset	isinstance(result, str) and lacks_answer_tags(result)	branch	smolagents の run は文字列でない値も返しうる型。作り直す応答かどうかは domain/show_script.py が決める
+src/llm/agent.py	_run_agent	isinstance(result, str) and lacks_answer_tags(result)	branch	smolagents の run は文字列でない値も返しうる型。作り直す応答かどうかは domain/show_script.py が決める
 src/llm/gemini_model.py	generate	response_format is not None	branch	smolagents が渡しうる response_format に、この adapter は対応していない。黙って無視せずに断る
 src/llm/gemini_model.py	generate	unknown	branch	この adapter が受け付ける追加の引数は tool_choice だけ。ほかは黙って無視せずに断る
 src/llm/gemini_model.py	generate	tool_choice not in modes	branch	Gemini の mode に置き換えられる値は、required、auto、none の 3 つだけ

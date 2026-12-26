@@ -1,12 +1,11 @@
 import os
 
-import tenacity
 import weave
 from lmnr import Laminar as L  # type: ignore
 from lmnr import observe  # type: ignore
 from smolagents import ToolCallingAgent  # type: ignore
 from tenacity import (
-    retry,
+    Retrying,
     retry_if_exception_type,
     stop_after_attempt,
     stop_before_delay,
@@ -25,6 +24,7 @@ MIN_RESPONSE_LENGTH = 100
 MODEL_ID = "gemini-3.8-flash"
 # 微調整対象のパラメータ
 INITIAL_TEMPERATURE = 0.08
+TEMPERATURE_STEP = 0.03
 
 
 # safety_settingsを設定
@@ -44,39 +44,31 @@ else:
     L.initialize(project_api_key=os.getenv("LMNR_PROJECT_API_KEY"))
 
 
-class TemperatureHolder:
-    def __init__(self, temperature: float):
-        self.temperature = temperature
-
-
-temp_holder = TemperatureHolder(INITIAL_TEMPERATURE)
-
-
-def adjust_temperature(retry_state: tenacity.RetryCallState) -> None:
-    """リトライ前に微調整するコールバック"""
-    temp_holder.temperature += 0.03
-    logger.info(
-        f"retry count: {retry_state.attempt_number}, updated temperature: {temp_holder.temperature}"
-    )
-
-
 @observe(name="call_agent_with_dataset")
-@retry(
-    retry=retry_if_exception_type(ValueError),
-    stop=stop_after_attempt(3) | stop_before_delay(300),
-    wait=wait_exponential(multiplier=1, min=1, max=240),
-    before_sleep=adjust_temperature,
-)
 def call_agent_with_dataset(dataset: str) -> str:
     """あまりに短い応答が返ってきた場合は再試行する関数
     リトライ設定は、最大3回、指数バックオフで最大240秒まで待機する。
     始めから300秒以上たって始まることになる試行は、始めない。
     """
+    retrying = Retrying(
+        retry=retry_if_exception_type(ValueError),
+        stop=stop_after_attempt(3) | stop_before_delay(300),
+        wait=wait_exponential(multiplier=1, min=1, max=240),
+    )
+    for attempt in retrying:
+        with attempt:
+            retries = attempt.retry_state.attempt_number - 1
+            temperature = INITIAL_TEMPERATURE + TEMPERATURE_STEP * retries
+            logger.info(f"retry count: {retries}, temperature: {temperature}")
+            return _run_agent(dataset, temperature)
+
+
+def _run_agent(dataset: str, temperature: float) -> str:
     # use smolagents as llm agent
     # see: https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models#gemini-models
     model = GeminiModel(
         os.getenv("GEMINI_MODEL", MODEL_ID),
-        temperature=temp_holder.temperature,
+        temperature=temperature,
         config={"safety_settings": safety_settings},
     )
     my_agent = ToolCallingAgent(

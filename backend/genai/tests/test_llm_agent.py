@@ -80,7 +80,6 @@ def test_call_agent_starts_no_new_attempt_after_300_seconds(
 
     monkeypatch.setattr(tenacity.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(tenacity.nap.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(agent.temp_holder, "temperature", agent.INITIAL_TEMPERATURE)
     monkeypatch.setattr(agent, "GeminiModel", DummyGeminiModel)
     monkeypatch.setattr(agent, "ToolCallingAgent", UntaggedAgent)
 
@@ -88,3 +87,25 @@ def test_call_agent_starts_no_new_attempt_after_300_seconds(
         agent.call_agent_with_dataset("dataset")
 
     assert len(attempts) == expected_attempts
+
+
+def test_call_agent_starts_each_show_at_the_initial_temperature(monkeypatch):
+    temperatures = []
+
+    def model_factory(model_id, temperature, config):
+        temperatures.append(temperature)
+        return DummyGeminiModel(model_id, temperature, config)
+
+    class UntaggedAgent(DummyToolCallingAgent):
+        def run(self, task: str, stream: bool) -> str:
+            return "no tag"
+
+    monkeypatch.setattr(tenacity.nap.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(agent, "GeminiModel", model_factory)
+    monkeypatch.setattr(agent, "ToolCallingAgent", UntaggedAgent)
+
+    for _ in range(2):
+        with pytest.raises(tenacity.RetryError):
+            agent.call_agent_with_dataset("dataset")
+
+    assert temperatures == pytest.approx([0.08, 0.11, 0.14] * 2)
