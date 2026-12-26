@@ -55,7 +55,7 @@ just glossary generate   # docs/generated/ を用語集から作り直す
 
 ルートの `just check` も `glossary::check` を含みます。CI では `.github/workflows/glossary.yaml` が同じ検査を走らせます。
 
-必要なもの: elan（Lean 4.35.0 を `lean-toolchain` から取得）、bun（Quint 0.33.1 を `bunx` で実行）、Java 17 以上（TLC）、just、ripgrep、git、uv。
+必要なもの: elan（Lean 4.36.0 を `lean-toolchain` から取得）、bun（Quint 0.33.1 を `bunx` で実行）、Java 17 以上（TLC）、just、ripgrep、git、uv。
 
 ## 書くものと生成されるもの
 
