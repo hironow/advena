@@ -10,6 +10,7 @@ export default defineConfig({
     globals: true, // グローバル変数を利用する
     setupFiles: ["./tests/setup.ts"], // セットアップファイルを読み込む
     include: ["tests/**/*.test.{ts,tsx}", "tests/**/*.spec.{ts,tsx}"],
+    server: { deps: { inline: ["next-auth"] } }, // "next/server" を拡張子なしで読むので、Node.js のままでは解決できない
   },
   resolve: {
     alias: {

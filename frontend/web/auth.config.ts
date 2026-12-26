@@ -2,7 +2,6 @@ import type { NextAuthConfig } from "next-auth";
 import { canOpenPage } from "./lib/domain/page-access";
 
 export const authConfig = {
-  debug: true,
   pages: {
     signIn: "/",
     signOut: "/",
