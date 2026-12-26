@@ -1,7 +1,7 @@
 import base64
 import json
 from datetime import datetime
-from typing import Any, Callable, Literal
+from typing import Any, Literal
 
 from google.api_core.exceptions import GoogleAPICallError, NotFound
 from google.cloud.firestore import (
@@ -16,6 +16,7 @@ from src import utils
 from src.database import cloudevents
 from src.database.firestore import db, use_emulator
 from src.domain import show_production
+from src.domain.show_document import upgrade_radio_show
 from src.domain.show_production import ProductionRefusal, ProductionRight
 from src.logger import logger
 
@@ -71,23 +72,6 @@ class RadioShow(RadioShowId):
 
 
 # ---------------------------------------------------------------------------
-# 各バージョン間のマイグレーション処理
-# ---------------------------------------------------------------------------
-def radio_migrate_from_0_to_1(doc: dict[str, Any]) -> dict[str, Any]:
-    """バージョン 0 → 1 のマイグレーション:
-    - version を 1 にセットする。
-    """
-    doc["version"] = 1
-    return doc
-
-
-# バージョンごとのマイグレーション関数の登録
-MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {
-    0: radio_migrate_from_0_to_1,
-}
-
-
-# ---------------------------------------------------------------------------
 # Firestore 更新をトランザクションで行うためのヘルパー
 # ---------------------------------------------------------------------------
 @transactional
@@ -120,49 +104,26 @@ def update(radio_show_id: str, radio_show: RadioShow) -> None:
 # ---------------------------------------------------------------------------
 # マイグレーション処理
 # ---------------------------------------------------------------------------
-def migrate(doc: DocumentSnapshot, auto_migrate: bool = True) -> dict[str, Any]:
-    # Firestore のドキュメントをミューテーブルな辞書に変換
-    doc_dict: dict[str, Any] = dict(doc.to_dict() or {})
-    # version フィールドがなければ 0 とする
-    if "version" not in doc_dict:
-        doc_dict["version"] = 0
-    current_version = doc_dict["version"]
+def migrate(doc: DocumentSnapshot) -> dict[str, Any]:
+    """最新の版に直す。直したときは、Firestore にも書き戻す。"""
+    saved = doc.to_dict() or {}
+    upgraded = upgrade_radio_show(saved)
+    if upgraded == saved:
+        return upgraded
 
-    migration_applied = False
-    while current_version < RadioShow.__current_version__:
-        migration_func = MIGRATIONS.get(current_version)
-        if migration_func is None:
-            logger.error(
-                f"No migration function defined for version {current_version}."
-            )
-            break
-        try:
-            new_doc = migration_func(doc_dict)
-            if new_doc.get("version") == current_version:
-                logger.error(
-                    f"Migration function for version {current_version} did not update the version number."
-                )
-                break
-            migration_applied = True
-            current_version = new_doc["version"]
-            doc_dict = new_doc
-        except Exception as e:
-            logger.error(f"Error during migration from version {current_version}: {e}")
-            break
+    try:
+        doc_ref: DocumentReference = db.collection(RadioShow.__collection__).document(
+            doc.id
+        )
+        transaction: Transaction = db.transaction()
+        update_in_transaction(transaction, doc_ref, upgraded)
+        logger.info(
+            f"Auto-migrated document {doc.id} to version {upgraded.get('version')}."
+        )
+    except GoogleAPICallError as e:
+        logger.error(f"Failed to auto-migrate document {doc.id}: {e}")
 
-    if auto_migrate and migration_applied:
-        try:
-            doc_ref: DocumentReference = db.collection(
-                RadioShow.__collection__
-            ).document(doc.id)
-            transaction: Transaction = db.transaction()
-            update_in_transaction(transaction, doc_ref, doc_dict)
-            logger.info(
-                f"Auto-migrated document {doc.id} to version {doc_dict.get('version')}."
-            )
-        except GoogleAPICallError as e:
-            logger.error(f"Failed to auto-migrate document {doc.id}: {e}")
-    return doc_dict
+    return upgraded
 
 
 # ---------------------------------------------------------------------------
@@ -282,12 +243,16 @@ def new(
     return radio_show
 
 
+def _read(snapshot: DocumentSnapshot) -> RadioShow:
+    return RadioShow(**upgrade_radio_show(snapshot.to_dict() or {}))
+
+
 @transactional
 def _take_in_transaction(
     transaction: Transaction, doc_ref: DocumentReference, now: datetime
 ) -> ProductionRight | ProductionRefusal:
     snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
-    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    show = _read(snapshot)
     taken = show_production.take_production_right(
         show.status, show.generation, show.lease_expires_at, now
     )
@@ -322,7 +287,7 @@ def _end_in_transaction(
     snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
     if not snapshot.exists:
         return False
-    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    show = _read(snapshot)
     if not show_production.may_finish(show.status, show.generation, held_generation):
         return False
     transaction.update(doc_ref, changes)
@@ -366,7 +331,7 @@ def _fail_in_transaction(
     transaction: Transaction, doc_ref: DocumentReference, now: datetime
 ) -> bool:
     snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
-    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    show = _read(snapshot)
     if not show_production.is_abandoned(
         show.status, show.created_at, show.lease_expires_at, now
     ):
