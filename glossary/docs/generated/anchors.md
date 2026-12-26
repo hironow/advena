@@ -33,7 +33,7 @@
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `class RadioShow(RadioShowId)` |
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `__collection__ = "radio_shows"` |
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/workflows.py` | `entity_radio_show.new(day.isoformat(), result_blob.name, show_time)` |
-| 制作待ち | `showCreating` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `status: Literal["creating"] | Literal["created"]` |
+| 制作待ち | `showCreating` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `Literal["creating"]` |
 | 制作待ち | `showCreating` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `status="creating"` |
 | 文書作成イベント | `docCreatedEvent` | `scripts/bind-eventarc-invoke.sh` | `--event-filters="type=google.cloud.firestore.document.v1.created"` |
 | 文書作成イベント | `docCreatedEvent` | `scripts/bind-eventarc-invoke.sh` | `--destination-run-path="/${ADD_RADIO_SHOW_PATH}"` |
@@ -60,6 +60,12 @@
 | 公開済み番組 | `publishedShow` | `frontend/web/firestore.rules` | `allow read: if isSignedIn();` |
 | 制作の中断 | `productionHalt` | `backend/genai/src/main.py` | `logger.error(f"/add_radio_show endpoint error: {e}")` |
 | 制作の中断 | `productionHalt` | `backend/genai/src/event_sourcing/workflows.py` | `raise ValueError("recorded が取得できませんでした。")` |
+| 制作権 | `productionRight` | `backend/genai/src/domain/show_production.py` | `def take_production_right(` |
+| 制作権 | `productionRight` | `backend/genai/src/domain/show_production.py` | `LEASE = timedelta(minutes=30)` |
+| 制作権 | `productionRight` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _take_in_transaction(` |
+| 制作権 | `productionRight` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `def _end_in_transaction(` |
+| 制作中 | `showProducing` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "producing"` |
+| skipped | `showSkipped` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `{"status": "skipped"}` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `過去日の指定をしたいときは datetime で作成時に指定する` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/main.py` | `class DataForLatestAll(BaseModel)` |
 | 聴取者 | `listener` | `frontend/web/auth.ts` | `const isAllowedDomain` |

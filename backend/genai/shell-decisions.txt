@@ -68,7 +68,7 @@ src/database/firestore.py	<module>	use_emulator	branch	エミュレータに渡�
 src/database/firestore.py	<module>	use_emulator	nesting	CI では MockFirestore を使うので、project を明示するかは CI でないときだけ決める
 src/event_sourcing/entity/radio_show.py	radioShow	class RadioShow(RadioShowId)	anchor	Firestore の radio_shows の文書の形。保存の形式なので adapter に置く
 src/event_sourcing/entity/radio_show.py	radioShow	__collection__ = "radio_shows"	anchor	Firestore のコレクションの名前。保存先なので adapter に置く
-src/event_sourcing/entity/radio_show.py	showCreating	status: Literal["creating"] | Literal["created"]	anchor	文書に保存する状態の値。公開済みを作り直さない判断は main.py にあり、#227 で移す
+src/event_sourcing/entity/radio_show.py	showCreating	Literal["creating"]	anchor	文書に保存する状態の値。制作してよいかの判断は domain/show_production.py にある
 src/event_sourcing/entity/radio_show.py	staffRerun	過去日の指定をしたいときは datetime で作成時に指定する	anchor	過去日の指定を文書に保存する場所。その日の本を選ぶ判断は domain/broadcast_day.py にある
 src/event_sourcing/entity/radio_show.py	broadcastDay	broadcasted_at: datetime | None = None	anchor	番組対象日を保存する場所。その日の本を選ぶ判断は domain/broadcast_day.py にある
 src/event_sourcing/entity/radio_show.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
@@ -90,6 +90,13 @@ src/event_sourcing/entity/radio_show.py	_create_in_transaction	doc_ref.get(trans
 src/event_sourcing/entity/radio_show.py	showCreating	status="creating"	anchor	作成時に保存する状態。値は固定で、判断は無い
 src/event_sourcing/entity/radio_show.py	new	not created	branch	トランザクションの結果を呼び出し元に返す。作らなかったときは、作成イベントも送らない
 src/event_sourcing/entity/radio_show.py	new	use_emulator	branch	エミュレータには Eventarc が無いので、文書の作成イベントを自分で送る
+src/event_sourcing/entity/radio_show.py	productionRight	def _take_in_transaction(	anchor	制作権を取る確認と書き込み。Firestore のトランザクションなので adapter に置く
+src/event_sourcing/entity/radio_show.py	_take_in_transaction	isinstance(taken, ProductionRight)	branch	制作権を渡すかは domain/show_production.py が決める。渡すときだけ、同じトランザクションの中で文書に書く
+src/event_sourcing/entity/radio_show.py	showProducing	"status": "producing"	anchor	制作権を取ったときに保存する状態。値は固定で、判断は無い
+src/event_sourcing/entity/radio_show.py	productionRight	def _end_in_transaction(	anchor	制作権を持つ制作実行だけが番組を終えられるようにする確認と書き込み。Firestore のトランザクションなので adapter に置く
+src/event_sourcing/entity/radio_show.py	_end_in_transaction	not snapshot.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる。制作の間に運用者が消した番組には書き込まない
+src/event_sourcing/entity/radio_show.py	_end_in_transaction	not show_production.may_finish(show.status, show.generation, held_generation)	branch	制作を終えてよいかは domain/show_production.py が決め、ここは同じトランザクションの中でその答えに従う
+src/event_sourcing/entity/radio_show.py	showSkipped	{"status": "skipped"}	anchor	紹介する本が無い日として終えるときに保存する状態。値は固定で、判断は無い
 src/event_sourcing/entity/radio_show.py	publishedShow	"status": "created"	anchor	公開済みにする書き込み。公開済みを作り直さない判断は main.py にあり、#227 で移す
 src/event_sourcing/entity/user.py	userDoc	if doc.get("status") == "creating":	anchor	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す
 src/event_sourcing/entity/user.py	migrate_from_0_to_1	doc.get("status") == "creating"	branch	利用者の文書を版 0 から 1 に移すとき、status の creating を created に直す規則。#227 で移す

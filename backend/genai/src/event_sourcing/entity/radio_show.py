@@ -15,6 +15,8 @@ from pydantic import BaseModel
 from src import utils
 from src.database import cloudevents
 from src.database.firestore import db, use_emulator
+from src.domain import show_production
+from src.domain.show_production import ProductionRefusal, ProductionRight
 from src.logger import logger
 
 
@@ -47,7 +49,15 @@ class RadioShow(RadioShowId):
     updated_at: datetime | None = None
 
     # ラジオショー固有のフィールド例
-    status: Literal["creating"] | Literal["created"]
+    status: (
+        Literal["creating"]
+        | Literal["producing"]
+        | Literal["created"]
+        | Literal["skipped"]
+        | Literal["failed"]
+    )
+    generation: int = 0
+    lease_expires_at: datetime | None = None
     # masterdataは非公開なので blob path で管理
     masterdata_blob_path: str
     # 過去日の指定をしたいときは datetime で作成時に指定する
@@ -270,6 +280,75 @@ def new(
         )
 
     return radio_show
+
+
+@transactional
+def _take_in_transaction(
+    transaction: Transaction, doc_ref: DocumentReference, now: datetime
+) -> ProductionRight | ProductionRefusal:
+    snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
+    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    taken = show_production.take_production_right(
+        show.status, show.generation, show.lease_expires_at, now
+    )
+    if isinstance(taken, ProductionRight):
+        transaction.update(
+            doc_ref,
+            {
+                "status": "producing",
+                "generation": taken.generation,
+                "lease_expires_at": taken.lease_expires_at,
+                "updated_at": now,
+            },
+        )
+    return taken
+
+
+def take_production_right(
+    radio_show_id: str, now: datetime
+) -> ProductionRight | ProductionRefusal:
+    """ラジオショーの制作権を取る。取れないときは、その理由を返す。"""
+    doc_ref = db.collection(RadioShow.__collection__).document(radio_show_id)
+    return _take_in_transaction(db.transaction(), doc_ref, now)
+
+
+@transactional
+def _end_in_transaction(
+    transaction: Transaction,
+    doc_ref: DocumentReference,
+    held_generation: int,
+    changes: dict[str, Any],
+) -> bool:
+    snapshot: DocumentSnapshot = doc_ref.get(transaction=transaction)
+    if not snapshot.exists:
+        return False
+    show = RadioShow(**migrate(snapshot, auto_migrate=False))
+    if not show_production.may_finish(show.status, show.generation, held_generation):
+        return False
+    transaction.update(doc_ref, changes)
+    return True
+
+
+def _end_production(
+    radio_show_id: str, held_generation: int, changes: dict[str, Any]
+) -> bool:
+    doc_ref = db.collection(RadioShow.__collection__).document(radio_show_id)
+    return _end_in_transaction(
+        db.transaction(),
+        doc_ref,
+        held_generation,
+        {**changes, "lease_expires_at": None, "updated_at": utils.get_now()},
+    )
+
+
+def return_production_right(radio_show_id: str, held_generation: int) -> bool:
+    """制作権を返す。期限を待たずに取り直せる。制作権を失っていれば、何もせず False を返す。"""
+    return _end_production(radio_show_id, held_generation, {})
+
+
+def skip(radio_show_id: str, held_generation: int) -> bool:
+    """紹介する本が無い日として終える。制作権を失っていれば、何もせず False を返す。"""
+    return _end_production(radio_show_id, held_generation, {"status": "skipped"})
 
 
 def publish(

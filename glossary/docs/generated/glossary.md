@@ -29,6 +29,7 @@
 | 公開済み番組 | `publishedShow` | publication | status が created の番組文書。番組音声と番組台本の公開 URL、紹介した本、番組対象日を持ち、サインインした全聴取者に一覧で見える。取り下げる手段はコードにない | 番組文書, 番組台本, 番組音声, 番組対象日 |  |
 | 制作の中断 | `productionHalt` | operations | 制作実行が途中で止まること。依存先（Gemini、Cloud Text-to-Speech、GCS）の失敗で例外になって 500 を返す場合と、Cloud Run のリクエストやインスタンスが打ち切られる場合がある。どちらも再配信に回る。止まっている間も、再配信の回数と時刻（番組対象日を制作時刻で決める場合はその日付）は進む | 制作実行, 再配信 |  |
 | 制作権 | `productionRight` | production | 1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い | 番組文書 | 制作実行, 再配信 |
+| 制作中 | `showProducing` | production | 番組文書の status が producing の状態。制作実行が制作権を取ってから、公開か skipped か failed になるまで。制作権を返した後や、期限が切れた後も、次の制作実行が取り直すまで producing のまま | 番組文書, 制作権 |  |
 | skipped | `showSkipped` | production | 番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける | 番組文書, 番組対象日 | 該当なし |
 | failed | `showFailed` | production | 制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ | 番組文書 | 回収処理, 配信打ち切り |
 | 回収処理 | `recoveryRun` | operations | 作成から 3 時間を過ぎ、有効な制作権の無い creating と producing の番組を failed にする処理。毎日の収集（latest_all）の始めに動く。3 時間は、再配信の窓（5 回で約 75 分）と Cloud Run のタイムアウトの上限（60 分）の合計より長い | failed, 制作権 | 収集実行 |

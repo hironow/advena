@@ -18,7 +18,7 @@ inductive Term where
   | broadcastDay | broadcastSlot | radioShow | showCreating
   | docCreatedEvent | redelivery | deadLetter
   | showScript | showAudio | productionRun | noItemsDay | publishedShow | productionHalt
-  | productionRight | showSkipped | showFailed | recoveryRun
+  | productionRight | showProducing | showSkipped | showFailed | recoveryRun
   | staffRerun | listener | userDoc | userKeyword | keywordShow | statusConvention
   deriving DecidableEq, Repr
 
@@ -86,7 +86,7 @@ def terms : List (Entry Term Ctx) := [
   { id := showCreating, label := "制作待ち", context := .production,
     gloss := "番組文書の status が creating の状態。配信を待っている、制作中、該当なしで配信が終わった後、配信が打ち切られた後、の 4 つの状況を区別しない。一覧には出ない",
     defDeps := [radioShow],
-    anchors := ["backend/genai/src/event_sourcing/entity/radio_show.py#status: Literal[\"creating\"] | Literal[\"created\"]",
+    anchors := ["backend/genai/src/event_sourcing/entity/radio_show.py#Literal[\"creating\"]",
                 "backend/genai/src/event_sourcing/entity/radio_show.py#status=\"creating\""] },
   { id := docCreatedEvent, label := "文書作成イベント", role := some .externalConfirmation, context := .delivery,
     gloss := "Firestore の文書作成を Eventarc が Pub/Sub の push で /add_radio_show に届けるもの。少なくとも 1 回届き、重複も遅延もある。アプリは届くのを止められない。購読の ack 期限は 300 秒（scripts の設定値。本番の実設定は確かめていない）",
@@ -142,10 +142,19 @@ def terms : List (Entry Term Ctx) := [
                 "backend/genai/src/event_sourcing/workflows.py#raise ValueError(\"recorded が取得できませんでした。\")"] },
   { id := productionRight, label := "制作権", role := some .hold, context := .production,
     gloss := "1 つの番組を制作してよいという、期限つきの権利。制作実行がトランザクションで取り、取るたびに番組文書の世代番号が 1 つ増える。公開、skipped への変更、返却は、世代が一致し、番組がまだ producing のときだけできる。期限（リース）は 30 分で、1 回の制作にかかる時間の上限（約 27 分）より長い",
-    defDeps := [radioShow], assoc := [productionRun, redelivery] },
+    defDeps := [radioShow], assoc := [productionRun, redelivery],
+    anchors := ["backend/genai/src/domain/show_production.py#def take_production_right(",
+                "backend/genai/src/domain/show_production.py#LEASE = timedelta(minutes=30)",
+                "backend/genai/src/event_sourcing/entity/radio_show.py#def _take_in_transaction(",
+                "backend/genai/src/event_sourcing/entity/radio_show.py#def _end_in_transaction("] },
+  { id := showProducing, label := "制作中", context := .production,
+    gloss := "番組文書の status が producing の状態。制作実行が制作権を取ってから、公開か skipped か failed になるまで。制作権を返した後や、期限が切れた後も、次の制作実行が取り直すまで producing のまま",
+    defDeps := [radioShow, productionRight],
+    anchors := ["backend/genai/src/event_sourcing/entity/radio_show.py#\"status\": \"producing\""] },
   { id := showSkipped, label := "skipped", context := .production,
     gloss := "番組対象日の本が 0 件だったので、番組を作らずに終えた番組文書の status。制作できなかった番組（failed）とは分ける",
-    defDeps := [radioShow, broadcastDay], assoc := [noItemsDay] },
+    defDeps := [radioShow, broadcastDay], assoc := [noItemsDay],
+    anchors := ["backend/genai/src/event_sourcing/entity/radio_show.py#{\"status\": \"skipped\"}"] },
   { id := showFailed, label := "failed", context := .production,
     gloss := "制作できないまま終えた番組文書の status。回収処理だけがこの status にする。作り直すには、運用者がその番組文書を消してから収集を呼ぶ",
     defDeps := [radioShow], assoc := [recoveryRun, deadLetter] },

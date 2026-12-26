@@ -14,7 +14,9 @@ export interface RadioShow {
   version: number;
   created_at: string;
   updated_at?: string | null;
-  status: "creating" | "created";
+  status: "creating" | "producing" | "created" | "skipped" | "failed";
+  generation?: number;
+  lease_expires_at?: string | null;
   masterdata_blob_path: string;
   broadcasted_at?: string | null;
   audio_url?: string | null;
