@@ -9,6 +9,7 @@ from tenacity import (
     retry,
     retry_if_exception_type,
     stop_after_attempt,
+    stop_before_delay,
     wait_exponential,
 )
 
@@ -61,13 +62,14 @@ def adjust_temperature(retry_state: tenacity.RetryCallState) -> None:
 @observe(name="call_agent_with_dataset")
 @retry(
     retry=retry_if_exception_type(ValueError),
-    stop=stop_after_attempt(3),
+    stop=stop_after_attempt(3) | stop_before_delay(300),
     wait=wait_exponential(multiplier=1, min=1, max=240),
     before_sleep=adjust_temperature,
 )
 def call_agent_with_dataset(dataset: str) -> str:
     """あまりに短い応答が返ってきた場合は再試行する関数
     リトライ設定は、最大3回、指数バックオフで最大240秒まで待機する。
+    始めから300秒以上たって始まることになる試行は、始めない。
     """
     # use smolagents as llm agent
     # see: https://cloud.google.com/vertex-ai/generative-ai/docs/learn/models#gemini-models

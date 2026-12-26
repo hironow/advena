@@ -1,4 +1,5 @@
 import pytest
+import tenacity
 
 from src.llm import agent
 
@@ -59,3 +60,31 @@ def test_call_agent_selects_model_from_environment(monkeypatch, override, expect
     monkeypatch.setattr(agent, "ToolCallingAgent", DummyToolCallingAgent)
     assert agent.call_agent_with_dataset("dataset") == "<think>dummy response</think>"
     assert selected == [expected]
+
+
+@pytest.mark.parametrize(
+    ("seconds_per_attempt", "expected_attempts"),
+    [(100, 3), (298, 2), (299, 1), (300, 1)],
+)
+def test_call_agent_starts_no_new_attempt_after_300_seconds(
+    monkeypatch, seconds_per_attempt, expected_attempts
+):
+    clock = [0.0]
+    attempts = []
+
+    class UntaggedAgent(DummyToolCallingAgent):
+        def run(self, task: str, stream: bool) -> str:
+            attempts.append(task)
+            clock[0] += seconds_per_attempt
+            return "no tag"
+
+    monkeypatch.setattr(tenacity.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(tenacity.nap.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(agent.temp_holder, "temperature", agent.INITIAL_TEMPERATURE)
+    monkeypatch.setattr(agent, "GeminiModel", DummyGeminiModel)
+    monkeypatch.setattr(agent, "ToolCallingAgent", UntaggedAgent)
+
+    with pytest.raises(tenacity.RetryError):
+        agent.call_agent_with_dataset("dataset")
+
+    assert len(attempts) == expected_attempts

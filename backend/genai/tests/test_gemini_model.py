@@ -70,6 +70,8 @@ def test_generate_preserves_prompt_temperature_and_safety(monkeypatch):
     )
 
     assert captured["model"] == "test-model"
+    # milliseconds
+    assert captured["config"].http_options.timeout == 120_000
     assert captured["contents"] == [
         types.Content(role="user", parts=[types.Part(text="dataset")])
     ]

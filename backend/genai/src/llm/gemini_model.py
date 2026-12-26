@@ -18,6 +18,9 @@ from smolagents.models import (
 )
 from smolagents.monitoring import TokenUsage
 
+# The client has no time limit by default.
+REQUEST_TIMEOUT_MS = 120_000
+
 
 class GeminiModel(Model):
     def __init__(
@@ -93,6 +96,7 @@ class GeminiModel(Model):
             safety_settings=self.safety_settings,
             stop_sequences=stop_sequences,
             system_instruction="\n".join(instructions) if instructions else None,
+            http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS),
             automatic_function_calling=types.AutomaticFunctionCallingConfig(
                 disable=True
             ),

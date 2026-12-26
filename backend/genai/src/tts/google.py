@@ -9,6 +9,8 @@ EFFECTS_PROFILE_ID = ["handset-class-device"]
 SPEAKING_RATE = 1.1  # speed
 PITCH = 0.0
 VOLUME_GAIN_DB = 0.0
+# seconds
+REQUEST_TIMEOUT = 60
 
 # use python sdk
 # see: https://github.com/googleapis/google-cloud-python/tree/main/packages/google-cloud-texttospeech/docs
@@ -37,7 +39,10 @@ def synthesize(text: str):
 
     synthesis_input = texttospeech.SynthesisInput(text=text)
     response = client.synthesize_speech(
-        input=synthesis_input, voice=voice, audio_config=audio_config
+        input=synthesis_input,
+        voice=voice,
+        audio_config=audio_config,
+        timeout=REQUEST_TIMEOUT,
     )
     return response
 

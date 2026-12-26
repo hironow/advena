@@ -10,7 +10,10 @@ class DummyResponse:
 
 
 # ダミー関数（キーワード引数として受け取る）
-def dummy_synthesize_speech(*, input, voice, audio_config):
+def dummy_synthesize_speech(*, input, voice, audio_config, timeout):
+    # 1 回の制作にかかる時間に上限があるように、必ず時間を区切る
+    assert timeout == 60
+
     # input.text 内に改行やタブが含まれていないことを検証
     assert "\n" not in input.text, "改行が除去されていません"
     assert "\t" not in input.text, "タブが除去されていません"
