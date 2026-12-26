@@ -2,3 +2,5 @@ private/
 .claude/settings.local.json
 /output/vp/
 /glossary-scan/
+/docs/handover.md
+/docs/intent.md
