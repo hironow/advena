@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Any
 
+import pytest
+
 from src.domain.book_prompt import convert_to_book_prompt
 from src.domain.broadcast_day import MstBook
 
@@ -47,6 +49,32 @@ def test_dict_with_only_null_values_is_left_out() -> None:
         _book({"creator": {"name": None, "id": None}}), 1, [NG_WORD]
     ).text
     assert prompt == "1冊目 title:Title\nsummary:Summary\nmetadata:\n"
+
+
+BLANK = "\n                "
+
+
+@pytest.mark.parametrize(
+    "value",
+    [BLANK, [BLANK], [BLANK, None, ""], {"name": BLANK, "id": None}],
+)
+def test_a_key_with_only_blank_values_is_left_out(value: object) -> None:
+    prompt = convert_to_book_prompt(_book({"publisher": value}), 1, [NG_WORD]).text
+    assert prompt == "1冊目 title:Title\nsummary:Summary\nmetadata:\n"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ([BLANK, "Chugong 著", None], "Chugong 著"),
+        ({"name": "Chugong", "id": BLANK, "role": None}, "name:Chugong"),
+    ],
+)
+def test_blank_values_beside_others_are_left_out(value: object, expected: str) -> None:
+    prompt = convert_to_book_prompt(_book({"creator": value}), 1, [NG_WORD]).text
+    assert prompt == (
+        f"1冊目 title:Title\nsummary:Summary\nmetadata:\n* creator: {expected}\n"
+    )
 
 
 def test_no_metadata():

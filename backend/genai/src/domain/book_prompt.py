@@ -10,19 +10,20 @@ class BookPrompt:
     unsupported_values: tuple[Any, ...]
 
 
+def _is_filled(value: Any) -> bool:
+    return value is not None and str(value).strip() != ""
+
+
 def convert_to_book_prompt(
     mst_book: MstBook, number: int, ng_words: list[str]
 ) -> BookPrompt:
     """MstBookをLLMに渡すだけの情報にする"""
     # linkはいらない
-    # metadataのnullばっかりの項目はいらない
-    # publishedはJSTに変換する
+    # NDL の書誌は、入れ子の要素を改行と空白だけの値で返す
 
     title = mst_book.title
     summary = mst_book.summary
 
-    # metadataは全ての項目が null の場合はkeyを表示しない
-    # 1つでもnullでない場合は表示する(nullは None と表記)
     metadata_str = ""
     unsupported_values: list[Any] = []
     keys = mst_book.metadata.keys()
@@ -41,34 +42,27 @@ def convert_to_book_prompt(
             continue
 
         mdata = mst_book.metadata[key]
-        if mdata is None:
-            continue
-        # skipパターン
         match mdata:
-            case str() if mdata == "":
+            case None:
                 continue
-            case list() if len(mdata) == 0 or all(x is None for x in mdata):
-                continue
-            case dict() if len(mdata) == 0 or all(x is None for x in mdata.values()):
-                continue
-        # displayパターン
-        match mdata:
             case str():
-                metadata_str += f"* {key}: {mdata}\n"
+                shown = mdata if _is_filled(mdata) else ""
             case list():
                 # tagのようなものにsensitiveが入りやすい。全体に影響を与えるので割愛
                 if key in ["value"]:
                     if any(str(d) in ng_words for d in mdata):
                         continue
 
-                metadata_str += f"* {key}: {', '.join([str(d) for d in mdata])}\n"
-
+                shown = ", ".join([str(d) for d in mdata if _is_filled(d)])
             case dict():
-                metadata_str += (
-                    f"* {key}: {','.join([f'{k}:{v}' for k, v in mdata.items()])}\n"
+                shown = ",".join(
+                    [f"{k}:{v}" for k, v in mdata.items() if _is_filled(v)]
                 )
             case _:
                 unsupported_values.append(mdata)
+                continue
+        if shown != "":
+            metadata_str += f"* {key}: {shown}\n"
 
     return BookPrompt(
         text=f"{number}冊目 title:{title}\nsummary:{summary}\nmetadata:\n{metadata_str}",
