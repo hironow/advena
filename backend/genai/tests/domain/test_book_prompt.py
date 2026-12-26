@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Any
 
-from src.event_sourcing.workflows import MstBook, convert_to_book_prompt
+from src.domain.broadcast_day import MstBook
+from src.event_sourcing.workflows import convert_to_book_prompt
 
 NG_WORD = "成人向け"
 

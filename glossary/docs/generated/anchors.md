@@ -13,7 +13,7 @@
 | フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `class FeedEntry(BaseModel)` |
 | フィード項目 | `feedItem` | `backend/genai/src/domain/feed_item.py` | `def convert_to_entry_item` |
 | 項目日時 | `itemDate` | `backend/genai/src/domain/feed_item.py` | `published_parsed = feed.get("published_parsed")` |
-| 項目日時 | `itemDate` | `backend/genai/src/event_sourcing/workflows.py` | `future[link] = mst_book` |
+| 項目日時 | `itemDate` | `backend/genai/src/domain/broadcast_day.py` | `future[link] = mst_book` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_isbn` |
 | 書誌メタデータ | `bibMetadata` | `backend/genai/src/book/oai_pmh.py` | `def get_metadata_by_jp_e_code` |
 | 書影 | `coverImage` | `backend/genai/src/domain/ndl_search.py` | `THUMBNAIL_URL_BASE = "https://ndlsearch.ndl.go.jp/thumbnail/"` |
@@ -24,7 +24,7 @@
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_fetch_rss_and_oai_pmh_workflow` |
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `creating = entity_radio_show.new(result_blob.name, broadcasted_at)` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/workflows.py` | `exec_date_jst = datetime.now(JST)` |
-| 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/workflows.py` | `elif published_date == target_date:` |
+| 番組対象日 | `broadcastDay` | `backend/genai/src/domain/broadcast_day.py` | `elif published_date == target_date:` |
 | 番組対象日 | `broadcastDay` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `broadcasted_at: datetime | None = None` |
 | 放送枠 | `broadcastSlot` | `docs/zenn-article.md` | `ラジオ番組の提供は1日1回のみです` |
 | 番組文書 | `radioShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `class RadioShow(RadioShowId)` |

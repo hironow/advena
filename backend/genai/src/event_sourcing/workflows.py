@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import feedparser  # type: ignore
-from pydantic import BaseModel, RootModel
+from pydantic import RootModel
 
 from src.blob.storage import (
     ISBN_DIR,
@@ -45,24 +45,14 @@ from src.blob.storage import (
 )
 from src.book.feed import fetch_rss, parse_rss
 from src.book.oai_pmh import get_metadata_by_isbn, get_metadata_by_jp_e_code
+from src.domain.broadcast_day import JST, MstBook, split_books
 from src.domain.feed_item import convert_to_entry_item
 from src.domain.ndl_search import latest_all, thumbnail
 from src.event_sourcing.entity import radio_show as entity_radio_show
 from src.llm import agent, ng_word
 from src.logger import logger
 from src.tts import google as tts_google
-from src.utils import JST, get_now
-
-
-class MstBook(BaseModel):
-    title: str
-    summary: str
-    isbn: str
-    jp_e_code: str
-    link: str
-    thumbnail_link: str
-    published: datetime
-    metadata: dict[str, Any] = {}
+from src.utils import get_now
 
 
 class MstBooks(RootModel[dict[str, MstBook]]):
@@ -372,43 +362,6 @@ def convert_to_book_prompt(mst_book: MstBook, number: int) -> str:
                 logger.warning(f"metadata に未対応の型が含まれています: {mdata}")
 
     return f"{number}冊目 title:{title}\nsummary:{summary}\nmetadata:\n{metadata_str}"
-
-
-def split_books(
-    mst_books: dict[str, MstBook], target_datetime: datetime
-) -> tuple[dict[str, MstBook], dict[str, MstBook], dict[str, MstBook]]:
-    """mst_books の各項目の published (UTC) を JST に変換し、
-    target_datetime (JST) の日付と比較して、
-    過去日、当日、未来日に分類して返す。
-
-    ※ target_datetime は JST タイムゾーンでなければ ValueError を発生させる。
-    ※ published が None の場合は、その項目はスキップする。"""
-    # target_datetime が timezone-aware かつ JST であるかをチェック
-    if target_datetime.tzinfo is None:
-        raise ValueError("target_datetime must be timezone-aware and in JST timezone.")
-    if target_datetime.tzinfo != JST:
-        raise ValueError("target_datetime must be in JST timezone.")
-
-    target_datetime = target_datetime or datetime.now(JST)
-    target_date = target_datetime.astimezone(JST).date()
-
-    past: dict[str, MstBook] = {}
-    current: dict[str, MstBook] = {}
-    future: dict[str, MstBook] = {}
-
-    for link, mst_book in mst_books.items():
-        if mst_book.published is None:
-            continue
-
-        published_date = mst_book.published.astimezone(JST).date()
-        if published_date < target_date:
-            past[link] = mst_book
-        elif published_date == target_date:
-            current[link] = mst_book
-        else:
-            future[link] = mst_book
-
-    return past, current, future
 
 
 if __name__ == "__main__":

@@ -5,8 +5,9 @@ from typing import Any, BinaryIO
 
 from google.cloud import storage as gcs
 
+from src.domain.broadcast_day import JST
 from src.logger import logger
-from src.utils import JST, get_diff_days, get_now
+from src.utils import get_diff_days, get_now
 
 # 環境変数から GCP プロジェクトとバケット名を取得
 gcp_project = os.getenv("GOOGLE_CLOUD_PROJECT", "")

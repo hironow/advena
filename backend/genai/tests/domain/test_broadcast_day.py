@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from src.event_sourcing.workflows import MstBook, split_books
+from src.domain.broadcast_day import MstBook, split_books
 
 
 def test_split_books_classification():
