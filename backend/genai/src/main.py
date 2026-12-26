@@ -1,7 +1,5 @@
 from contextlib import asynccontextmanager
-from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import google.auth as gauth
 from cloudevents.v1.http import from_http  # type: ignore
@@ -10,6 +8,7 @@ from pydantic import BaseModel
 
 from src import utils
 from src.database.firestore import db
+from src.domain.collection_request import read_collection_request
 from src.domain.show_production import ProductionRefusal, broadcast_time
 from src.event_sourcing import workflows
 from src.event_sourcing.entity import radio_show as entity_radio_show
@@ -165,7 +164,7 @@ KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"
 
 
 class DataForLatestAll(BaseModel):
-    size: int | None = 300
+    size: int | None = None
     broadcasted_at: str | None = None
 
 
@@ -182,25 +181,14 @@ async def async_task(body: AsyncTaskBody):
         if body.kind == KIND_LATEST_ALL:
             workflows.exec_recovery_workflow()
 
-            broadcasted_at: datetime | None = None
-            size: int = 300
-            if body.data:
-                d = DataForLatestAll.construct(**body.data)
-                logger.info(f"data: {d}")
-                if d.broadcasted_at:
-                    dt = datetime.fromisoformat(d.broadcasted_at)
-                    # tzinfoが既にある場合はUTCに変換、ない場合はUTCとして解釈
-                    if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=ZoneInfo("UTC"))
-                    else:
-                        dt = dt.astimezone(ZoneInfo("UTC"))
-                    broadcasted_at = dt
-
-                if d.size:
-                    size = d.size
+            d = DataForLatestAll.construct(**(body.data or {}))
+            logger.info(f"data: {d}")
+            collection = read_collection_request(d.size, d.broadcasted_at)
 
             # start latest_all workflow
-            workflows.exec_fetch_rss_and_oai_pmh_workflow(size, broadcasted_at)
+            workflows.exec_fetch_rss_and_oai_pmh_workflow(
+                collection.size, collection.broadcasted_at
+            )
         elif body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER:
             # start latest_with_keywords_by_user for each user workflow
             pass

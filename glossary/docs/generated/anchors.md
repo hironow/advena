@@ -23,6 +23,7 @@
 | 書影 | `coverImage` | `backend/genai/src/event_sourcing/entity/radio_show.py` | あってはならない: `thumbnail_url` |
 | 書影 | `coverImage` | `frontend/web/components/shelf/Bookshelf.tsx` | あってはならない: `thumbnail_url` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/domain/feed_item.py` | `def books_released_on(` |
+| 結合マスタデータ | `masterdata` | `backend/genai/src/domain/collection_request.py` | `DEFAULT_SIZE = 300` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/blob/storage.py` | `MASTERDATA_DIR = f"{PRIVATE_DIR}/masterdata"` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/event_sourcing/workflows.py` | `masterdata_name = f"{day}_{new_id()}"` |
 | 収集実行 | `collectionRun` | `backend/genai/src/main.py` | `KIND_LATEST_ALL = "latest_all"` |
@@ -80,6 +81,7 @@
 | 回収処理 | `recoveryRun` | `backend/genai/src/domain/show_production.py` | `RECOVERY_AGE = timedelta(hours=3)` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `過去日の指定をしたいときは datetime で作成時に指定する` |
 | 過去日指定の収集 | `staffRerun` | `backend/genai/src/main.py` | `class DataForLatestAll(BaseModel)` |
+| 過去日指定の収集 | `staffRerun` | `backend/genai/src/domain/collection_request.py` | `def read_collection_request(` |
 | 聴取者 | `listener` | `frontend/web/auth.config.ts` | `export function isAllowedEmail(` |
 | 聴取者 | `listener` | `frontend/web/firestore.rules` | `function isSignedIn()` |
 | 利用者文書 | `userDoc` | `frontend/web/lib/firestore/admin-db.ts` | `export const addUserAdmin` |

@@ -211,18 +211,11 @@ src/main.py	productionHalt	logger.error(f"/add_radio_show endpoint error: {e}", 
 src/main.py	collectionRun	KIND_LATEST_ALL = "latest_all"	anchor	/async_task の要求の種類。Cloud Scheduler との約束の値なので入口に置く
 src/main.py	keywordShow	KIND_LATEST_WITH_KEYWORDS_BY_USER = "latest_with_keywords_by_user"	anchor	/async_task の要求の種類。受け取るだけで、処理はまだ無い
 src/main.py	staffRerun	class DataForLatestAll(BaseModel)	anchor	/async_task の本文の形。過去日の指定を受け取る入口
+src/main.py	async_task	body.data or {}	branch	本文の data は省略できる
 src/main.py	async_task	body.kind == KIND_LATEST_ALL	branch	要求の種類ごとに、起動する処理を選ぶ
-src/main.py	recoveryRun	workflows.exec_recovery_workflow()	anchor	毎日の収集の始めに回収処理を動かす呼び出し。起動の順番だけを決める
-src/main.py	async_task	body.data	branch	本文の data は省略できる
-src/main.py	async_task	body.data	nesting	latest_all の要求のときだけ、data を読む
-src/main.py	async_task	d.broadcasted_at	branch	broadcasted_at は省略できる
-src/main.py	async_task	d.broadcasted_at	nesting	data があるときだけ、broadcasted_at を読む
-src/main.py	async_task	dt.tzinfo is None	branch	タイムゾーンの無い broadcasted_at を UTC とみなす業務の判断。#227 で移す
-src/main.py	async_task	dt.tzinfo is None	nesting	broadcasted_at を UTC に直す規則の位置。#227 で規則ごと移す
-src/main.py	async_task	d.size	branch	件数の指定が無いか 0 なら既定値の 300 を使う業務の判断。#227 で移す
-src/main.py	async_task	d.size	nesting	件数の既定値を決める規則の位置。#227 で規則ごと移す
 src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	branch	要求の種類ごとに、起動する処理を選ぶ。この種類の処理はまだ無い
 src/main.py	async_task	body.kind == KIND_LATEST_WITH_KEYWORDS_BY_USER	nesting	latest_all でない要求の種類を分ける位置
+src/main.py	recoveryRun	workflows.exec_recovery_workflow()	anchor	毎日の収集の始めに回収処理を動かす呼び出し。起動の順番だけを決める
 src/main.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番の uvicorn は import するだけで通らない
 src/tts/google.py	showAudio	VOICE_NAME = "ja-JP-Neural2-B"	anchor	音声の合成に渡す声の名前。Cloud Text-to-Speech の設定なので adapter に置く
 src/tts/google.py	<module>	__name__ == "__main__"	branch	手元で試すときだけ動く入口。本番では import されるだけで通らない
