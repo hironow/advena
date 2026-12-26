@@ -3,10 +3,10 @@
 // 現行コード (スイッチがすべて false) は、状態を変える書き込みと読み取りごとに 1 つの action を持つ。
 //   collect      収集実行 (main.py の /async_task → workflows.exec_fetch_rss_and_oai_pmh_workflow → radio_show.new)
 //   deliver      Pub/Sub が文書作成イベントを /add_radio_show に push する (scripts/bind-eventarc-invoke.sh)
-//   check        /add_radio_show が status を読み、番組対象日の項目を選ぶ (main.py:124-140, workflows.py:247-258)
-//   writeScript  LLM で台本を作り public/radio_show_script/{id}.txt に保存する (workflows.py:283-293)
-//   writeAudio   TTS で音声を作り public/radio_show_audio/{id}.mp3 に保存する (workflows.py:296-302)
-//   publish      radio_show.publish が status=created にする。何も確かめない (radio_show.py:251-273)
+//   check        /add_radio_show が status を読み、番組対象日の項目を選ぶ (main.py:124-140, workflows.py:241-252)
+//   writeScript  LLM で台本を作り public/radio_show_script/{id}.txt に保存する (workflows.py:279-289)
+//   writeAudio   TTS で音声を作り public/radio_show_audio/{id}.mp3 に保存する (workflows.py:292-298)
+//   publish      radio_show.publish が status=created にする。何も確かめない (radio_show.py:249-271)
 //   depFails     Gemini / TTS / GCS が失敗し、例外で 500 を返す (main.py:146-148)
 //   ackTimeout   ack 期限 (300 秒) までに応答がなく、Pub/Sub が失敗とみなす。実行そのものは続く
 //   kill         Cloud Run のインスタンスが落ち、実行が消える
@@ -111,7 +111,7 @@ module radio {
 
   pure def slotOf(e: Exec): int = if (FENCE) e.gen else 0
 
-  // status の確認 (main.py:124-131) と項目の選択 (workflows.py:247-258) の後の、文書と実行の状態
+  // status の確認 (main.py:124-131) と項目の選択 (workflows.py:241-252) の後の、文書と実行の状態
   pure def afterCheck(d: Doc, e: Exec, t: int): (Doc, Exec) =
     if (TERMINALS.contains(d.status))
       (respond(d, e.orphan, true), idleExec)
