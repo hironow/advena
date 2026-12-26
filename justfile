@@ -26,7 +26,7 @@ frontend-format:
     cd frontend/web && {{VP}} fmt --check
 
 backend-format:
-    cd backend/genai && uv run --frozen --python 3.14 ruff check --select I
+    cd backend/genai && uv run --frozen --python 3.14 ruff check
     cd backend/genai && uv run --frozen --python 3.14 ruff format --check
 
 frontend-test:

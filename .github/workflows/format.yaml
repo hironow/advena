@@ -65,7 +65,7 @@ jobs:
       # inlined from mise task be:format
       - name: Run format
         run: |
-          uv run ruff check --select I --fix
+          uv run ruff check --fix
           uv run ruff format
           git diff --exit-code
         working-directory: ./backend/genai
