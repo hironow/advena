@@ -12,8 +12,6 @@ src/blob/storage.py	put_tts_script_file	signature == "" or script == ""	branch	�
 src/blob/storage.py	showScript	blob_path = f"{RADIO_SHOW_SCRIPT_DIR}/{signature}.txt"	anchor	番組台本を置く GCS のパス。公開 URL の形なので adapter が決める
 src/blob/storage.py	put_tts_audio_file	signature == ""	branch	空の signature では、public/radio_show_audio/.mp3 に書いてしまう
 src/blob/storage.py	showAudio	blob_path = f"{RADIO_SHOW_AUDIO_DIR}/{signature}.mp3"	anchor	番組音声を置く GCS のパス。公開 URL の形なので adapter が決める
-src/blob/storage.py	put_rss_xml_file	prefix_dir == ""	branch	空の prefix_dir では、どの種類の RSS か分からない場所に書いてしまう
-src/blob/storage.py	put_rss_xml_file	last_build_date_w_tz.tzinfo != JST	branch	ファイル名の日時を JST で書くための変換。読む側も JST の日付でファイルを探す
 src/blob/storage.py	put_oai_pmh_json	json_str == ""	branch	空の書誌をキャッシュに書くと、次の収集が JSON として読めずに失敗する
 src/blob/storage.py	put_oai_pmh_json	signature == ""	branch	空の signature では、どの本の書誌か分からないファイルができる
 src/blob/storage.py	put_oai_pmh_json	prefix_dir == ""	branch	空の prefix_dir では、ISBN と JP-eコードのどちらの置き場でもない場所に書いてしまう
@@ -22,18 +20,6 @@ src/blob/storage.py	put_oai_pmh_json	signature == "" or json_str == "" or prefix
 src/blob/storage.py	put_combined_json_file	json_str == ""	branch	空の結合マスタデータを保存すると、制作実行が読み込みで失敗する
 src/blob/storage.py	put_combined_json_file	signature == ""	branch	空の signature では、private/masterdata/.json に書いてしまう
 src/blob/storage.py	put_combined_json_file	signature == "" or json_str == ""	branch	どちらかが空なら、GCS に書く前に止める
-src/blob/storage.py	get_closest_cached_rss_file	prefix_dir == ""	branch	空の prefix_dir では、どの種類の RSS でもない置き場を探してしまう
-src/blob/storage.py	get_closest_cached_rss_file	target_utc is None	branch	None を ValueError にする入力検査。呼び出し側は ValueError をキャッシュ無しとして扱う
-src/blob/storage.py	get_closest_cached_rss_file	not blobs	branch	GCS の一覧が空なら、キャッシュ無しとして None を返す
-src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	branch	一覧の最初のファイルを、比べる相手として置く。最新の 1 つを選ぶ判断は #227 で移す
-src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
-src/blob/storage.py	get_closest_cached_rss_file	newest_blob.time_created is not None	branch	GCS のライブラリの time_created は None もありうる型なので、比べる前に除く
-src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None and newest_blob.time_created is not None	branch	両方の作成日時があるときだけ比べられる
-src/blob/storage.py	get_closest_cached_rss_file	blob.time_created is not None and newest_blob.time_created is not None	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_rss_file	blob.time_created > newest_blob.time_created	branch	キャッシュは最新の 1 つを使うという業務の判断。#227 で移す
-src/blob/storage.py	get_closest_cached_rss_file	blob.time_created > newest_blob.time_created	nesting	最新の 1 つを選ぶ繰り返しの中の位置。#227 で判断ごと移す
-src/blob/storage.py	get_closest_cached_rss_file	newest_blob is None	branch	空の一覧は先に除いたので真にならない。newest_blob の型から None を外すためにある
 src/blob/storage.py	get_closest_cached_oai_pmh_file	prefix_dir == ""	branch	空の prefix_dir では、ISBN と JP-eコードのどちらの置き場を探すか決まらない
 src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == ""	branch	空の target_isbn では、置き場のすべてのファイルが検索に当たり、別の本の書誌を返してしまう
 src/blob/storage.py	get_closest_cached_oai_pmh_file	target_isbn == "" or prefix_dir == ""	branch	どちらかが空なら、GCS を検索する前に止める

@@ -1,11 +1,9 @@
 import io
 import os
-from datetime import datetime
 from typing import Any, BinaryIO
 
 from google.cloud import storage as gcs
 
-from src.domain.broadcast_day import JST
 from src.logger import logger
 from src.utils import get_diff_days, get_now
 
@@ -26,15 +24,11 @@ storage_client = gcs.Client(project=gcp_project)
 PRIVATE_DIR = "private"
 PUBLIC_DIR = "public"
 # private 以下（アクセス禁止：サーバー内でのみ利用する想定）
-RSS_RAW_DIR = f"{PRIVATE_DIR}/rss"
 OAI_PMH_RAW_DIR = f"{PRIVATE_DIR}/oai_pmh"
 MASTERDATA_DIR = f"{PRIVATE_DIR}/masterdata"
 # public 以下（認証済みユーザーに read 許可）
 RADIO_SHOW_AUDIO_DIR = f"{PUBLIC_DIR}/radio_show_audio"
 RADIO_SHOW_SCRIPT_DIR = f"{PUBLIC_DIR}/radio_show_script"
-
-XML_LATEST_ALL_DIR_BASE = "latest_all"
-XML_KEYWORD_DIR_BASE = "keyword"
 
 ISBN_DIR = "isbn"
 JP_E_CODE_DIR = "jp_e_code"
@@ -138,36 +132,6 @@ def put_tts_audio_file(signature: str, file: BinaryIO) -> gcs.Blob:
     )
 
 
-def put_rss_xml_file(
-    last_build_date: datetime, prefix_dir: str, file: BinaryIO, suffix_dir: str = "non"
-) -> gcs.Blob:
-    """
-    RSS XML ファイルを GCS にアップロードし、公開 URL を返す。
-    キャッシュの有効期限は 5 分間。
-    アップロード先: private/rss/(latest_all|keyword_X)/<signature>.xml
-
-    signature: ファイル名の接頭辞として利用する日時文字列 (JST)
-    例: 20250209_000000_0900
-    """
-    if prefix_dir == "":
-        raise ValueError("signature should not be empty.")
-    last_build_date_w_tz = last_build_date
-    if last_build_date_w_tz.tzinfo != JST:
-        last_build_date_w_tz = last_build_date.astimezone(JST)
-
-    signature = f"{last_build_date_w_tz.strftime('%Y%m%d_%H%M%S_0900')}"
-    blob_path = f"{RSS_RAW_DIR}/{prefix_dir}_{suffix_dir}/{signature}.xml"
-    metadata = {
-        "Cache-Control": "public, max-age=300",  # 5分間
-        "content-type": "application/xml; charset=utf-8",
-        "custom_time": get_now().isoformat(),
-    }
-    # 先頭へ
-    file.seek(0)
-    logger.info("start uploading RSS file to GCS")
-    return _upload_blob_file(blob_path, file, metadata, content_type="application/xml")
-
-
 def put_oai_pmh_json(signature: str, prefix_dir: str, json_str: str) -> gcs.Blob:
     """
     OAI-PMH 用の JSON ファイルを GCS にアップロードし、公開 URL を返す。
@@ -206,58 +170,6 @@ def put_combined_json_file(signature: str, json_str: str) -> gcs.Blob:
     return _upload_blob_string(
         blob_path, json_str, metadata, content_type="application/json"
     )
-
-
-def get_closest_cached_rss_file(
-    target_utc: datetime, prefix_dir: str, suffix_dir: str = "non"
-) -> io.BytesIO | None:
-    """指定日のキャッシュされた RSS ファイルを取得する。prefix_dir は private/rss 以下のディレクトリ名。"""
-    if prefix_dir == "":
-        raise ValueError("target_isbn and prefix_dir should not be empty.")
-    if target_utc is None:
-        raise ValueError("target_utc should not be None.")
-
-    # タイムゾーンを UTC から JST に変換
-    target_jst = target_utc.astimezone(JST)
-
-    bucket = _get_bucket()
-    prefix_base = f"{RSS_RAW_DIR}/{prefix_dir}_{suffix_dir}"
-    # ソートはできないので、日までが同じものを全て取得してから、チェックする
-    # ex: "private/rss/latest_all/20250209"
-    search_prefix = prefix_base + "/" + target_jst.strftime("%Y%m%d")
-
-    logger.info(f"searching for cached RSS files...: {search_prefix}")
-    blobs = list(
-        bucket.list_blobs(
-            prefix=search_prefix,
-            max_results=10,
-        )
-    )
-    if not blobs:
-        logger.info("No cached RSS files found.")
-        return None
-
-    # 同日の中で最も新しいファイルを有効なキャッシュとする
-    newest_blob: gcs.Blob | None = None
-    for blob in blobs:
-        logger.info(f"blob name: {blob.name}")
-        if newest_blob is None:
-            newest_blob = blob
-        elif blob.time_created is not None and newest_blob.time_created is not None:
-            if blob.time_created > newest_blob.time_created:
-                newest_blob = blob
-
-    if newest_blob is None:
-        logger.info("No cached RSS files found.")
-        return None
-
-    logger.info(f"Found closest cached RSS file: {newest_blob.name}")
-
-    bs = io.BytesIO()
-    newest_blob.download_to_file(bs)
-    # ファイルの先頭に戻す
-    bs.seek(0)
-    return bs
 
 
 def get_closest_cached_oai_pmh_file(

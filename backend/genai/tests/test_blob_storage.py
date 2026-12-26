@@ -113,29 +113,6 @@ def test_put_tts_audio_file(fake_bucket):
     assert blob._content == file_content, "アップロードした音声ファイルの内容が一致する"
 
 
-def test_put_rss_xml_file(fake_bucket, monkeypatch):
-    # last_build_date は UTC 時刻として与え、内部で JST へ変換される
-    last_build_date = datetime(2025, 2, 9, 10, 0, 0, tzinfo=ZoneInfo("UTC"))
-    # JST への変換後のフォーマットにより signature が生成される
-    jst_date = last_build_date.astimezone(ZoneInfo("Asia/Tokyo"))
-    signature = jst_date.strftime("%Y%m%d_%H%M%S_0900")
-    prefix_dir = "latest_all"
-    suffix_dir = "non"
-    xml_content = "<rss></rss>"
-    file_obj = io.BytesIO(xml_content.encode("utf-8"))
-
-    blob = gcs_module.put_rss_xml_file(
-        last_build_date, prefix_dir, file_obj, suffix_dir
-    )
-    expected_blob_path = (
-        f"{gcs_module.RSS_RAW_DIR}/{prefix_dir}_{suffix_dir}/{signature}.xml"
-    )
-    assert blob.name == expected_blob_path, "RSS XML ファイルのパスが正しい"
-    assert blob._content == xml_content.encode("utf-8"), (
-        "XML の内容が正しくアップロードされている"
-    )
-
-
 def test_put_oai_pmh_json(fake_bucket, fixed_now, monkeypatch):
     monkeypatch.setattr(gcs_module, "get_now", lambda: fixed_now)
     signature = "test_signature"
@@ -148,40 +125,6 @@ def test_put_oai_pmh_json(fake_bucket, fixed_now, monkeypatch):
     assert blob._content == json_str.encode("utf-8"), (
         "JSON の内容が正しくアップロードされている"
     )
-
-
-def test_get_closest_cached_rss_file(fake_bucket):
-    # 対象日時（UTC）を指定（関数内部で JST へ変換される）
-    target_utc = datetime(2025, 2, 9, 0, 0, 0, tzinfo=ZoneInfo("UTC"))
-    prefix_dir = "latest_all"
-    suffix_dir = "non"
-    # RSS ファイルのパスのベースを生成
-    prefix_base = f"{gcs_module.RSS_RAW_DIR}/{prefix_dir}_{suffix_dir}"
-    search_prefix = (
-        prefix_base
-        + "/"
-        + target_utc.astimezone(ZoneInfo("Asia/Tokyo")).strftime("%Y%m%d")
-    )
-
-    bucket = fake_bucket
-    # 2 つの Blob を作成：古い方と新しい方
-    older_blob_name = f"{search_prefix}/old.xml"
-    newer_blob_name = f"{search_prefix}/new.xml"
-    old_time = datetime(2025, 2, 9, 8, 0, 0, tzinfo=ZoneInfo("UTC"))
-    new_time = datetime(2025, 2, 9, 9, 0, 0, tzinfo=ZoneInfo("UTC"))
-    old_blob = bucket.blob(older_blob_name)
-    old_blob.time_created = old_time
-    old_blob._content = b"old rss content"
-    new_blob = bucket.blob(newer_blob_name)
-    new_blob.time_created = new_time
-    new_blob._content = b"new rss content"
-
-    result_io = gcs_module.get_closest_cached_rss_file(
-        target_utc, prefix_dir, suffix_dir
-    )
-    result_content = result_io.read()
-    # 新しい方 (new.xml) の内容が取得されるはず
-    assert result_content == b"new rss content"
 
 
 def test_get_closest_cached_oai_pmh_file(fake_bucket, monkeypatch):
