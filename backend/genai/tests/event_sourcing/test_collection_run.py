@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
+from uuid import UUID
 
 import pytest
 
@@ -113,3 +114,26 @@ def test_a_show_of_the_next_day_does_not_fill_the_day(fetched: list[str]) -> Non
     _collect()
 
     assert set(_shows()) == {"next", "2026-12-27"}
+
+
+def test_two_collections_of_a_day_never_share_a_masterdata_file(
+    monkeypatch: pytest.MonkeyPatch, fetched: list[str]
+) -> None:
+    names: list[str] = []
+
+    def _put(name: str, content: str) -> SimpleNamespace:
+        names.append(name)
+        return SimpleNamespace(name=f"private/masterdata/{name}.json")
+
+    monkeypatch.setattr(workflows, "put_combined_json_file", _put)
+
+    _collect()
+    db.collection(RadioShow.__collection__).document("2026-12-27").delete()
+    _collect()
+
+    first, second = (name.split("_") for name in names)
+    assert first[0] == second[0] == "2026-12-27"
+    assert UUID(first[1]) != UUID(second[1])
+    assert _shows()["2026-12-27"]["masterdata_blob_path"] == (
+        f"private/masterdata/{names[1]}.json"
+    )

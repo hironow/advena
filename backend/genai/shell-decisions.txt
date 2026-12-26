@@ -161,7 +161,7 @@ src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metad
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	cached_metadata is None	nesting	JP-eコードで書誌を読むと決めた後の位置
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	MstBook(\n            title=item.title,\n            summary=item.summary,\n            isbn=item.isbn,\n            jp_e_code=item.jp_e_code,\n            link=item.link,\n            published=item.published or utcnow,\n            metadata=metadata,\n        )	pingpong	項目ごとに読んだ書誌を、1 冊分の値にまとめる。次の項目で読む書誌は、この値では変わらない
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	item.published or utcnow	branch	日時の無い項目を今日とみなす業務の判断。#227 で移す。今は convert_to_entry_item が先に失敗するので通らない
-src/event_sourcing/workflows.py	masterdata	rss_sig = last_build_date.strftime	anchor	結合マスタデータのファイル名。GCS に置く形式なので shell に置く
+src/event_sourcing/workflows.py	masterdata	masterdata_name = f"{day}_{new_id()}"	anchor	結合マスタデータのファイル名。乱数を使うので shell に置く
 src/event_sourcing/workflows.py	exec_fetch_rss_and_oai_pmh_workflow	result_blob is None	branch	直前の行で name を読んでいて、put_combined_json_file は None を返さないので、真にならない。#227 で消す
 src/event_sourcing/workflows.py	collectionRun	creating = entity_radio_show.new(	anchor	番組文書を作る書き込み。この作成イベントが制作実行を起動する
 src/event_sourcing/workflows.py	radioShow	entity_radio_show.new(day.isoformat(), result_blob.name, show_time)	anchor	番組対象日を文書の ID にする。日付は domain/show_production.py が決め、ここは Firestore の ID の形に直すだけ
@@ -172,8 +172,8 @@ src/event_sourcing/workflows.py	exec_recovery_workflow	failed	nesting	番組ご�
 src/event_sourcing/workflows.py	productionRun	def exec_run_agent_and_tts_workflow	anchor	制作実行の入口。読み込み、LLM、音声の合成、保存の順番を決める
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	masterdata_blob_path == ""	branch	空のパスで結合マスタデータを読みに行かないための入力検査
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	broadcasted_at.tzinfo is None	branch	タイムゾーンの無い日時は、astimezone が実行環境の地方時とみなして日付がずれるので、先に止める
-src/event_sourcing/workflows.py	noItemsDay	if len(current) == 0:	anchor	本が 0 件なら、LLM を呼ばずに終える。本を選ぶ判断は domain/broadcast_day.py にある
-src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	len(current) == 0	branch	本が 0 件なら、LLM を呼ばずに終える。本を選ぶ判断は domain/broadcast_day.py にある
+src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	must_skip(len(current))	pingpong	本の数は、結合マスタデータを読んだ後にしか分からない。間にある I/O はログだけ
+src/event_sourcing/workflows.py	noItemsDay	if must_skip(len(current)):	anchor	該当なしの日は LLM を呼ばずに終える。該当なしかどうかは domain/show_production.py が決める
 src/event_sourcing/workflows.py	noItemsDay	return entity_radio_show.skip(radio_show_id, generation)	anchor	該当なしの日を skipped で終える書き込み
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	convert_to_book_prompt(mst_book, idx + 1, ng_word_list)	pingpong	本ごとの繰り返しで、間にある I/O は未対応の値の警告ログだけ。次に読むものは変えない
 src/event_sourcing/workflows.py	exec_run_agent_and_tts_workflow	extract_script_block(result)	pingpong	LLM の応答から台本を取り出す。応答はプロンプトを送った後にしか得られない

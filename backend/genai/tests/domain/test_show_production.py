@@ -12,6 +12,7 @@ from src.domain.show_production import (
     broadcast_time,
     is_abandoned,
     may_finish,
+    must_skip,
     take_production_right,
 )
 
@@ -48,6 +49,12 @@ def test_broadcast_day_bounds_hold_exactly_the_moments_of_that_day() -> None:
 
     assert first == datetime(2026, 12, 25, 15, 0, tzinfo=UTC)
     assert after_last == datetime(2026, 12, 26, 15, 0, tzinfo=UTC)
+
+
+# 該当なし
+@pytest.mark.parametrize(("book_count", "expected"), [(0, True), (1, False)])
+def test_only_a_day_without_books_is_skipped(book_count: int, expected: bool) -> None:
+    assert must_skip(book_count) is expected
 
 
 # 制作権を取る

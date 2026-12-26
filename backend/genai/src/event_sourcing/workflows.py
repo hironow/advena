@@ -53,6 +53,7 @@ from src.domain.show_production import (
     broadcast_day,
     broadcast_day_bounds,
     broadcast_time,
+    must_skip,
 )
 from src.domain.show_script import extract_script_block
 from src.event_sourcing.entity import radio_show as entity_radio_show
@@ -201,12 +202,13 @@ def exec_fetch_rss_and_oai_pmh_workflow(
         time.sleep(0.1)
 
     # ここで、entryMapを使って、combined masterdataを作成する
-    rss_sig = last_build_date.strftime("%Y%m%d_%H%M%S_0900")
+    # 並行する収集が、先に作られた番組のファイルを上書きしないように、毎回違う名前にする
+    masterdata_name = f"{day}_{new_id()}"
     # 作成したcombined masterdataをGCSにアップロードする
     # entityMapをまずはそのままjsonにしてみる
     mst_books = MstBooks(mst_map)
     mst_books_json_str = mst_books.model_dump_json(indent=2)
-    result_blob = put_combined_json_file(rss_sig, mst_books_json_str)
+    result_blob = put_combined_json_file(masterdata_name, mst_books_json_str)
     logger.info(f"combined masterdata を '{result_blob.name}' にアップロードしました。")
     if result_blob is None:
         raise ValueError("combined masterdata がアップロードできませんでした。")
@@ -269,7 +271,7 @@ def exec_run_agent_and_tts_workflow(
     logger.info("Success to split books.")
     logger.info(f"past: {len(past)}, current: {len(current)}, future: {len(future)}")
 
-    if len(current) == 0:
+    if must_skip(len(current)):
         logger.info(f"{broadcasted_at} に放送可能な書籍がありませんでした。")
         return entity_radio_show.skip(radio_show_id, generation)
 

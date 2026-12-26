@@ -19,7 +19,7 @@
 | 書影 | `coverImage` | `backend/genai/src/event_sourcing/entity/radio_show.py` | あってはならない: `thumbnail_url` |
 | 書影 | `coverImage` | `frontend/web/components/shelf/Bookshelf.tsx` | あってはならない: `thumbnail_url` |
 | 結合マスタデータ | `masterdata` | `backend/genai/src/blob/storage.py` | `MASTERDATA_DIR = f"{PRIVATE_DIR}/masterdata"` |
-| 結合マスタデータ | `masterdata` | `backend/genai/src/event_sourcing/workflows.py` | `rss_sig = last_build_date.strftime` |
+| 結合マスタデータ | `masterdata` | `backend/genai/src/event_sourcing/workflows.py` | `masterdata_name = f"{day}_{new_id()}"` |
 | 収集実行 | `collectionRun` | `backend/genai/src/main.py` | `KIND_LATEST_ALL = "latest_all"` |
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_fetch_rss_and_oai_pmh_workflow` |
 | 収集実行 | `collectionRun` | `backend/genai/src/event_sourcing/workflows.py` | `if entity_radio_show.any_broadcasted_between(` |
@@ -53,7 +53,7 @@
 | 制作実行 | `productionRun` | `backend/genai/src/main.py` | `finished = workflows.exec_run_agent_and_tts_workflow(` |
 | 制作実行 | `productionRun` | `backend/genai/src/event_sourcing/workflows.py` | `def exec_run_agent_and_tts_workflow` |
 | 制作実行 | `productionRun` | `backend/genai/Dockerfile.prd` | `"uvicorn", "src.main:app", "--host"` |
-| 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if len(current) == 0:` |
+| 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `if must_skip(len(current)):` |
 | 該当なし | `noItemsDay` | `backend/genai/src/event_sourcing/workflows.py` | `return entity_radio_show.skip(radio_show_id, generation)` |
 | 該当なし | `noItemsDay` | `docs/zenn-article.md` | `新規出版がない日は提供されません` |
 | 公開済み番組 | `publishedShow` | `backend/genai/src/event_sourcing/entity/radio_show.py` | `"status": "created"` |

@@ -34,6 +34,10 @@ def broadcast_day_bounds(day: date) -> tuple[datetime, datetime]:
     return first, first + timedelta(days=1)
 
 
+def must_skip(book_count: int) -> bool:
+    return book_count == 0
+
+
 def _is_held(lease_expires_at: datetime | None, now: datetime) -> bool:
     return lease_expires_at is not None and now < lease_expires_at
 
