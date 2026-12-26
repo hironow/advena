@@ -89,13 +89,7 @@ src/event_sourcing/entity/user_keyword.py	userKeyword	class Keyword(KeywordId)	a
 src/event_sourcing/entity/user_keyword.py	update_in_transaction	snapshot.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
 src/event_sourcing/entity/user_keyword.py	update_in_transaction	current_data != new_data	branch	トランザクションの中で読んだ今の値と同じなら、書き込みを省く
 src/event_sourcing/entity/user_keyword.py	migrate	doc.to_dict() or {}	branch	Firestore の to_dict は、文書が無いと None を返す
-src/event_sourcing/entity/user_keyword.py	migrate	"version" not in doc_dict	branch	version の無い文書を版 0 とみなす、版の移行の規則。#227 で移す
-src/event_sourcing/entity/user_keyword.py	migrate	current_version < Keyword.__current_version__	branch	最新の版まで移行を繰り返す規則。#227 で移す
-src/event_sourcing/entity/user_keyword.py	migrate	migration_func is None	branch	移行の関数が無い版では繰り返しをやめる規則。#227 で移す
-src/event_sourcing/entity/user_keyword.py	migrate	migration_func is None	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
-src/event_sourcing/entity/user_keyword.py	migrate	new_doc.get("version") == current_version	branch	版が進まない移行で無限に繰り返さないための規則。#227 で移す
-src/event_sourcing/entity/user_keyword.py	migrate	new_doc.get("version") == current_version	nesting	版の移行の繰り返しの中の位置。#227 で規則ごと移す
-src/event_sourcing/entity/user_keyword.py	migrate	auto_migrate and migration_applied	branch	移行したときだけ Firestore に書き戻す。移行したかどうかの判定は #227 で移す
+src/event_sourcing/entity/user_keyword.py	migrate	upgraded == saved	branch	移行で変わった文書だけを Firestore に書き戻す。直し方は domain/user_document.py が決める
 src/event_sourcing/entity/user_keyword.py	get	not doc.exists	branch	Firestore は、無い文書を例外でなく exists で知らせる
 src/event_sourcing/entity/user_keyword.py	get_by_field	len(docs) == 1	branch	Firestore には一意の制約が無く、同じ値の文書が複数ありうる。1 件に決まるときだけ返す
 src/event_sourcing/entity/user_keyword.py	get_by_field	len(docs) > 1	branch	重複を、見つからないときと区別してログに残す
