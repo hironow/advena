@@ -73,8 +73,9 @@ mutation-sweep:
       -lang ts -bun "$(command -v bun)" -module . -package ./lib/domain -tests ./tests/domain \
       -survivors mutation-survivors.txt -workers "$(( ({{num_cpus()}} + 1) / 2 ))"
 
+# Install the generator used by check-generated and CI.
 install-json2ts:
-    bun install -g json-schema-to-typescript
+    bun install -g --minimum-release-age 604800 json-schema-to-typescript@16.0.0
 
 check-generated:
     cd backend/genai && PYTHONPATH="$PWD" uv run --frozen --python 3.14 pydantic2ts --module src/event_sourcing/entity/user.py --output ../../frontend/web/lib/firestore/generated/entity_user.ts

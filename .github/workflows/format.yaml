@@ -85,9 +85,9 @@ jobs:
           bun-version: canary
           no-cache: true
 
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
       - name: Install json2ts
-        run: bun install -g json-schema-to-typescript
-        # below python to typescript gen requires json2ts
+        run: just install-json2ts
 
       # inlined from mise task be:gen
       - name: Run gen
