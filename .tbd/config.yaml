@@ -11,7 +11,7 @@ release_prefix: release/
 build:
   # The queue's checks are the workflows that tbd-queue.yaml calls (test, format, glossary), so no command is left here.
   cmd: ""
-  local_cmd: just check-fast
+  local_cmd: just tbd-local
   local_check: ""
   postland_cmd: ""
   retries: 0 # 0 | 1

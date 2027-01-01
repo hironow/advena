@@ -1,10 +1,52 @@
 VP := env("VP", "vp")
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
+set script-interpreter := ["bash"]
 
-check: check-fast mutation-sweep glossary::check
+# Run the full gate. Only a stable, fully staged tree can be reused by tbd.
+[group('gate')]
+[script]
+check:
+    set -euo pipefail
+    record=$(git rev-parse --git-path advena-check) || exec just _full-check
+    : > "$record"
+    before=$(just _check-input) || before=''
+    just _full-check
+    if [[ -n "$before" ]] && after=$(just _check-input) && [[ "$before" == "$after" ]]; then
+        printf '%s\n' "$after" > "$record"
+    fi
 
-# Everything but the mutation sweep, the proofs and the model checks, which take minutes. `tbd land` runs it before each push.
+_full-check: check-fast mutation-sweep glossary::check test-submission
+
+# A single TSV row of base and tree IDs, or no row when the inputs are uncertain.
+[script]
+_check-input:
+    set -euo pipefail
+    git diff --quiet -- || exit 0
+    others=$(git ls-files --others --exclude-standard)
+    [[ -z "$others" ]] || exit 0
+    base=$(git rev-parse --verify --quiet refs/remotes/origin/main) || exit 0
+    tree=$(git write-tree)
+    printf '%s\t%s\n' "$base" "$tree"
+
+# Reuse just check before submission only for the exact tree and base it checked.
+[group('gate')]
+[script]
+tbd-local:
+    set -euo pipefail
+    if record=$(git rev-parse --git-path advena-check) && [[ -s "$record" ]] &&
+       input=$(just _check-input) && [[ -n "$input" ]] && previous=$(cat "$record") && [[ "$previous" == "$input" ]]; then
+        echo "just check passed for this tree and base"
+        exit 0
+    fi
+    exec just check
+
+# Exercise check and tbd build local in disposable Git repositories.
+[group('test')]
+test-submission:
+    go test tests/submission_test.go
+
+# Everything but the mutation sweep, the proofs and the model checks, which take minutes.
 check-fast: check-test-types lint-workflows frontend-install backend-install frontend-format backend-format frontend-test backend-test glossary::anchor-check core-shell-gate
 
 # Seconds that each job of a workflow waited and ran, at p50 and p95: `just ci-times tbd-queue.yaml`
